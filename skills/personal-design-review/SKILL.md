@@ -16,7 +16,7 @@ Requires the [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md) skill an
   1. The repository's own convention for review documents (CLAUDE.md, AGENTS.md or project docs). Follow its path, naming, header and commit rules.
   2. An existing document on the same topic: update it instead of creating a duplicate, unless the convention says review files are snapshots.
   3. Otherwise ask the user, proposing a private Git-ignored location such as `.idea/<topic>/architecture.md`, and confirm with `git check-ignore` that Git really ignores it. Do not change tracked ignore rules as a side effect.
-- State at the top which branch/commit and date the document was checked against.
+- At the top, state which branch/commit and date the document was checked against, how it was checked (code read, tests run, app opened) and what was not checked, then a short answer to the design question.
 
 ## Establish the question
 
@@ -42,7 +42,7 @@ Build one connected explanation in this order:
 
 These are reading roles, not required figures. One end-to-end sequence can serve as both overview and happy path. Add an expansion only when it answers a concrete question about a parent step.
 
-Naming: the overview is `S0` and its steps are numbered 1, 2, 3… (sequence diagrams use `autonumber`; flowchart nodes start their label with the number, e.g. `3. Chuẩn bị yêu cầu`). A detail diagram of step 3 is `S0.3`; a deeper one of its step 2 is `S0.3.2`. Each detail diagram opens with its parent mapping, e.g. "S0.3 phóng to bước 3 — chuẩn bị yêu cầu — của S0". That step must exist in its parent. Keep names and interfaces consistent across diagrams. New top-level capabilities or cross-boundary interactions belong in the overview; internal helpers can stay in their expansion.
+Naming: the overview is `S0` and its steps are numbered 1, 2, 3… (sequence diagrams use `autonumber`; flowchart nodes start their label with the number, e.g. `3. Chuẩn bị yêu cầu`). A detail diagram of step 3 is `S0.3`; a deeper one of its step 2 is `S0.3.2`. Every heading that holds a diagram starts with its id (`## S1 — …`, `### S5.1 — …`), including data and lifecycle sections; the viewer builds its diagram tree from these ids. Each detail diagram opens with its parent mapping, e.g. "S0.3 phóng to bước 3 — chuẩn bị yêu cầu — của S0". That step must exist in its parent. Keep names and interfaces consistent across diagrams. New top-level capabilities or cross-boundary interactions belong in the overview; internal helpers can stay in their expansion.
 
 When the subject spans several flows (typical for a PR or branch):
 
@@ -92,6 +92,17 @@ Self-checks before keeping a diagram:
   - **Phase outcome:** a `Note over` all participants at the end, saying what is now true and, for intermediate phases, what is not true yet (e.g. "Requests created, on-chain allowance has not changed yet").
   - **Local obligation:** a note on one participant for work no arrow shows (persist an idempotency key, validate locally, wait). Use `Note left of` / `Note right of` so it does not sit across the lifeline.
   - Two lines at most per note; never restate what an arrow already says. Mark phases with notes, not `rect`, which is reserved for new/changed marking.
+- **Step data:** request and response payloads, validation limits, error codes and example rows belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages):
+
+  ```text
+  <details id="S1-2"><summary>S1 › 2 — GET /v1/admin/questions</summary>
+
+  …markdown: request, response, limits, errors…
+  </details>
+  ```
+
+  `S1-2` is the data of step 2 of `S1`; `S1.2` is the diagram zooming into that step. Field names must match the code; mark example values as illustrative. In the viewer, clicking step 2 of `S1` shows this block next to the diagram.
+
 - Colors and theme: follow the dark-background rules in [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md). Never add `%%{init: ...}%%`, `themeCSS` or theme frontmatter.
 - For change deltas (PR, branch, proposal), state the comparison base and mark new, changed and reused parts; a new column does not make an existing table new. The marking depends on the diagram type:
   - `flowchart`, `stateDiagram-v2`, `erDiagram`: use exactly these classes (`A:::new` or `class A new`):
@@ -110,7 +121,7 @@ Assess the relevant behavior against the agreed goal, acceptance criteria and co
 
 - **Conclusion:** answer the original question; say whether the design satisfies it.
 - **Basis:** the diagram step and source evidence (file:line, commit) behind the conclusion; separate confirmed problems from assumptions or unverified behavior.
-- **Next action:** a concrete change, a tradeoff the user must decide, or why the current design is fine. Do not manufacture findings.
+- **Next action:** a concrete change, a tradeoff the user must decide, or why the current design is fine. Do not manufacture findings. A choice with consequences that no agreed document settles (a limit, a hidden case, a default) is the user's to decide: list it as an open decision with its alternative.
 
 Keep the analysis scoped to the question. A readable diagram that renders does not prove the design meets its requirements.
 
@@ -119,7 +130,7 @@ Keep the analysis scoped to the question. A readable diagram that renders does n
 1. **Scope:** audience, question, acceptance criteria, destination (see above). Ask only for material information that is missing.
 2. **Read:** existing document structure and relevant flows; source code for gaps or contradictions.
 3. **Draft:** overview and parent mappings first, then details. Add detail sections only when they help navigation; no automatic archives or extra documents.
-4. **Verify:** open the file with [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md) and select each new or changed block in the viewer; a block that fails to parse is shown faded (half opacity, often still the previous diagram) and the error is logged in the browser console, so read the console when a block looks faded or blank. Switching blocks takes a second or two to redraw, and `PanZoom error` / `SVGMatrix` messages in the console are viewer noise, not syntax errors. If `mmdc` (Mermaid CLI) is installed it can check syntax without a browser; do not install it unasked. Re-run the diagram-type self-checks on each diagram. Also check the overview, the happy path and any materially changed layout for readability, and that relative links resolve. Fix concrete problems; re-check only what changed.
+4. **Verify:** open the file with [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md) and select each new or changed block in the viewer; a block that fails to parse is shown faded (half opacity, often still the previous diagram) and the error is logged in the browser console, so read the console when a block looks faded or blank. Switching blocks takes a second or two to redraw, and `PanZoom error` / `SVGMatrix` messages in the console are viewer noise, not syntax errors. If `mmdc` (Mermaid CLI) is installed it can check syntax without a browser; do not install it unasked. Re-run the diagram-type self-checks on each diagram. Click the step numbers that have data (highlighted) and check each opens its block. Also check the overview, the happy path and any materially changed layout for readability, and that relative links resolve. Fix concrete problems; re-check only what changed.
 5. **Deliver:** read back the saved file; leave the viewer open for the user; report the path, the viewer URL, what changed and which checks actually ran.
 
 Keep effort proportional: for a bounded rewrite with known sources, read only the files the diagrams depend on and verify each diagram once after its last change. If scope grows (new subsystems, conflicting sources), tell the user what and why before expanding.

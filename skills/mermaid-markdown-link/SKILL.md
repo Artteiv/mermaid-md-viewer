@@ -38,4 +38,4 @@ The user reads diagrams on a dark background. When the task also creates or edit
 - Do not add `%%{init: ...}%%`, `themeCSS` or config frontmatter to set a theme; it breaks the viewer's theme handling.
 - Opening an existing file does not authorize restyling it.
 
-Before delivering a created or restyled diagram, check it renders without syntax errors and stays readable in the dark viewer.
+Before delivering a created or restyled diagram, run `mermaid-md-viewer check <file.md>` and fix every block it reports until it exits 0, then check the diagram stays readable in the dark viewer.

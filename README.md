@@ -44,7 +44,16 @@ mermaid-md-viewer docs/design.md      # start (or reuse) the viewer and open the
 mermaid-md-viewer docs/design.md --no-open --port 5180
 ```
 
-Pick a block in the left panel to render it. After editing the file, press **Reload**. A block with a syntax error shows the parser error under its code.
+Pick a diagram in the left tree to render it; diagrams nest by the `S1`, `S1.2` ids at the start of their headings. Below the tree, **Step** shows the data of the step you click in the diagram (numbers with data are highlighted), **Document** shows the whole file with a button for each diagram, and **Code** shows the Mermaid source and any syntax error. Copy the diagram as an image or download PNG/SVG from the toolbar above it. After editing the file, press **Reload**.
+
+Step data is a block right under the diagram, keyed by diagram id and step number:
+
+```text
+<details id="S1-2"><summary>S1 › 2 — GET /v1/items</summary>
+
+Request and response examples, limits, errors…
+</details>
+```
 
 With the skills installed, ask your agent things like "vẽ sơ đồ luồng đăng nhập" / "explain how checkout works with diagrams" and it will write the Markdown and open it in the viewer.
 

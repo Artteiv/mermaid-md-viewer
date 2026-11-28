@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Actions from '#lib/components/Actions.svelte';
   import DiagramContextMenu from '#lib/components/DiagramContextMenu.svelte';
+  import ExportToolbar from '#lib/components/ExportToolbar.svelte';
   import MarkdownFilePanel from '#lib/components/MarkdownFilePanel.svelte';
   import Navbar from '#lib/components/Navbar.svelte';
   import PanZoomToolbar from '#lib/components/PanZoomToolbar.svelte';
@@ -12,8 +12,11 @@
   import {
     loadMarkdownFile,
     loadServedMarkdownFile,
-    markdownFile
+    markdownFile,
+    selectStep
   } from '#lib/util/markdownFile.svelte.js';
+  import { blockIndexBySid, stepKey } from '#lib/util/reviewDoc.js';
+  import { bindStepLinks } from '#lib/util/stepLinks.js';
   import { applyMigrations } from '#lib/util/migrations.svelte.js';
   import { notify } from '#lib/util/notify.js';
   import { PanZoomState } from '#lib/util/panZoom.js';
@@ -42,6 +45,20 @@
       filePane?.resize(50);
     }
   });
+
+  const onRender = (svg: SVGSVGElement) => {
+    const sid = markdownFile.selectedBlock?.sid;
+    if (!sid || markdownFile.selectedBlock?.sidInherited) {
+      return;
+    }
+    bindStepLinks(
+      svg,
+      (step) =>
+        stepKey(sid, step) in markdownFile.steps ||
+        blockIndexBySid(markdownFile.blocks, `${sid}.${step}`) !== -1,
+      (step) => selectStep(stepKey(sid, step))
+    );
+  };
 
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
 
@@ -93,11 +110,6 @@
         <Resizable.Pane bind:this={filePane} defaultSize={30} minSize={15}>
           <div class="flex h-full flex-col gap-4 sm:gap-6">
             <MarkdownFilePanel />
-            {#if markdownFile.selectedBlock}
-              <div class="group flex flex-wrap justify-between gap-4 sm:gap-6">
-                <Actions />
-              </div>
-            {/if}
           </div>
         </Resizable.Pane>
         <Resizable.Handle class="mr-1 hidden opacity-0 sm:block" />
@@ -106,9 +118,13 @@
             <View
               {panZoomState}
               shouldShowGrid={validatedState.current.grid}
-              updatePanZoomState={false} />
+              updatePanZoomState={false}
+              {onRender} />
           </DiagramContextMenu>
-          <div class="absolute top-0 right-0">
+          <div class="absolute top-0 right-0 flex gap-2">
+            {#if markdownFile.selectedBlock}
+              <ExportToolbar />
+            {/if}
             <PanZoomToolbar {panZoomState} />
           </div>
           <div class="absolute right-0 bottom-0"><VersionSecurityToolbar /></div>

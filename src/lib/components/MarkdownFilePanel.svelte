@@ -1,5 +1,8 @@
 <script lang="ts">
+  import BlockTree from '#lib/components/BlockTree.svelte';
   import Card from '#lib/components/Card/Card.svelte';
+  import MarkdownDoc from '#lib/components/MarkdownDoc.svelte';
+  import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { TID } from '#lib/constants.js';
   import {
@@ -8,8 +11,12 @@
     markdownFile,
     pickMarkdownFile,
     reloadMarkdownFile,
-    selectBlock
+    selectBlock,
+    setPanelTab,
+    type PanelTab
   } from '#lib/util/markdownFile.svelte.js';
+  import { renderMarkdown } from '#lib/util/renderMarkdown.js';
+  import { blockIndexBySid } from '#lib/util/reviewDoc.js';
   import { notify } from '#lib/util/notify.js';
   import { validatedState } from '#lib/util/state.svelte.js';
   import ExclamationCircleIcon from '~icons/material-symbols/error-outline-rounded';
@@ -47,6 +54,32 @@
       ? validatedState.current.error
       : undefined
   );
+
+  // A broken diagram is easiest to fix from its code.
+  $effect(() => {
+    if (error instanceof Error) {
+      setPanelTab('code');
+    }
+  });
+
+  const step = $derived(
+    markdownFile.selectedStepKey ? markdownFile.steps[markdownFile.selectedStepKey] : undefined
+  );
+  // `S1-2` is the data of step 2 of S1; the diagram zooming into it is `S1.2`.
+  const zoomIndex = $derived.by(() => {
+    const key = markdownFile.selectedStepKey;
+    if (!key) {
+      return -1;
+    }
+    const dash = key.lastIndexOf('-');
+    return blockIndexBySid(markdownFile.blocks, `${key.slice(0, dash)}.${key.slice(dash + 1)}`);
+  });
+
+  const tabs: { label: string; testId: string; value: PanelTab }[] = [
+    { label: 'Step', testId: TID.markdownTabStep, value: 'step' },
+    { label: 'Document', testId: TID.markdownTabDoc, value: 'doc' },
+    { label: 'Code', testId: TID.markdownTabCode, value: 'code' }
+  ];
 </script>
 
 <input
@@ -94,29 +127,52 @@
         No <code>```mermaid</code> blocks were found in this file.
       </p>
     {:else}
-      <ul class="max-h-[40%] flex-none overflow-auto border-b-2 border-muted">
-        {#each markdownFile.blocks as block, index (index)}
-          <li>
-            <button
-              type="button"
-              class={[
-                'flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left hover:bg-muted',
-                index === markdownFile.selectedIndex && 'bg-muted font-semibold text-accent'
-              ]}
-              aria-current={index === markdownFile.selectedIndex}
-              data-testid={TID.markdownBlockItem}
-              onclick={() => selectBlock(index)}>
-              <span class="truncate">
-                {index + 1}. {block.heading ?? block.code.split('\n', 1)[0]}
-              </span>
-              <span class="flex-none text-xs font-normal opacity-60">line {block.line}</span>
-            </button>
-          </li>
+      <div class="max-h-[40%] flex-none overflow-auto border-b-2 border-muted">
+        <BlockTree />
+      </div>
+      <ToggleGroup.Root
+        type="single"
+        variant="outline"
+        class="m-2 flex-none"
+        value={markdownFile.panelTab}
+        onValueChange={(value) => value && setPanelTab(value as PanelTab)}>
+        {#each tabs as tab (tab.value)}
+          <ToggleGroup.Item value={tab.value} class="flex-1" data-testid={tab.testId}>
+            {tab.label}
+          </ToggleGroup.Item>
         {/each}
-      </ul>
-      <pre
-        class="flex-1 overflow-auto p-3 font-mono text-xs"
-        data-testid={TID.markdownBlockCode}>{selected?.code}</pre>
+      </ToggleGroup.Root>
+      <div class="min-h-0 flex-1 overflow-auto">
+        {#if markdownFile.panelTab === 'code'}
+          <pre
+            class="p-3 font-mono text-xs"
+            data-testid={TID.markdownBlockCode}>{selected?.code}</pre>
+        {:else if markdownFile.panelTab === 'doc'}
+          <MarkdownDoc />
+        {:else if step}
+          <div
+            class="prose prose-sm max-w-none p-3 dark:prose-invert prose-pre:text-xs"
+            data-testid={TID.markdownStepDetail}>
+            <h3>{step.title}</h3>
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown -->
+            {@html renderMarkdown(step.body)}
+          </div>
+        {:else}
+          <p class="p-3 opacity-60" data-testid={TID.markdownStepDetail}>
+            {markdownFile.selectedStepKey
+              ? 'This step has no data yet.'
+              : 'Click a step number in the diagram. Highlighted numbers have data.'}
+          </p>
+        {/if}
+        {#if markdownFile.panelTab === 'step' && zoomIndex !== -1}
+          <button
+            type="button"
+            class="mx-3 mb-3 text-amber-500 hover:underline"
+            onclick={() => selectBlock(zoomIndex)}>
+            ▶ Zoom in: {markdownFile.blocks[zoomIndex].sid}
+          </button>
+        {/if}
+      </div>
       {#if error instanceof Error}
         <div class="flex flex-none flex-col" data-testid={TID.errorContainer}>
           <div class="flex items-center gap-2 bg-slate-900 p-2 text-white">

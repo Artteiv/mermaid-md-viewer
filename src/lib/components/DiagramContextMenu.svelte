@@ -3,7 +3,7 @@
   import { copyPNG, downloadPNG, downloadSVG, isClipboardAvailable } from '#lib/util/export.js';
   import { notify } from '#lib/util/notify.js';
   import type { PanZoomState } from '#lib/util/panZoom.js';
-  import { urls, validatedState } from '#lib/util/state.svelte.js';
+  import { validatedState } from '#lib/util/state.svelte.js';
   import { logEvent } from '#lib/util/stats.js';
   import { copyToClipboard } from '#lib/util/util.js';
   import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
@@ -12,7 +12,6 @@
   import CopyIcon from '~icons/material-symbols/content-copy-outline-rounded';
   import DownloadIcon from '~icons/material-symbols/download';
   import LinkIcon from '~icons/material-symbols/link-rounded';
-  import MarkdownIcon from '~icons/material-symbols/markdown-outline-rounded';
   import ResetIcon from '~icons/material-symbols/screenshot-frame-2';
 
   let { children, panZoomState }: { children: Snippet; panZoomState: PanZoomState } = $props();
@@ -68,15 +67,6 @@
         label: 'Copy Mermaid Code',
         success: 'Mermaid code copied to clipboard',
         testId: TID.contextMenuCopyCode
-      },
-      {
-        action: () => copyToClipboard(urls.current.mdCode),
-        event: 'copyMarkdown',
-        hidden: !urls.current.mdCode,
-        icon: MarkdownIcon,
-        label: 'Copy Markdown Image',
-        success: 'Markdown copied to clipboard',
-        testId: TID.contextMenuCopyMarkdown
       }
     ],
     [

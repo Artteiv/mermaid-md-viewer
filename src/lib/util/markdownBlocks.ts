@@ -4,12 +4,17 @@ export interface MermaidBlock {
   heading?: string;
   /** 1-based line of the opening fence in the markdown file. */
   line: number;
+  /** Review id such as `S1.4`, from the block's heading or, failing that, the nearest tagged heading above it. */
+  sid?: string;
+  /** Set when `sid` comes from a parent heading, not the block's own heading. */
+  sidInherited?: true;
 }
 
-const FENCE = /^(\s*)(`{3,}|~{3,})\s*(\S*)/;
-const HEADING = /^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/;
+export const FENCE = /^(\s*)(`{3,}|~{3,})\s*(\S*)/;
+const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
+const SID = /^(S\d+(?:\.\d+)*)\b/;
 
-interface OpenFence {
+export interface OpenFence {
   indent: number;
   isMermaid: boolean;
   line: number;
@@ -17,7 +22,7 @@ interface OpenFence {
   marker: string;
 }
 
-const isClosingFence = (text: string, open: OpenFence): boolean => {
+export const isClosingFence = (text: string, open: Pick<OpenFence, 'marker'>): boolean => {
   const trimmed = text.trim();
   return (
     trimmed.length >= open.marker.length &&
@@ -42,11 +47,26 @@ export const extractMermaidBlocks = (markdown: string): MermaidBlock[] => {
   const blocks: MermaidBlock[] = [];
   let heading: string | undefined;
   let open: OpenFence | undefined;
+  // Headings above the current line, outermost first.
+  let headings: { level: number; sid?: string }[] = [];
 
   const close = (fence: OpenFence) => {
-    if (fence.isMermaid) {
-      blocks.push({ code: fence.lines.join('\n').trimEnd(), heading, line: fence.line });
+    if (!fence.isMermaid) {
+      return;
     }
+    const block: MermaidBlock = {
+      code: fence.lines.join('\n').trimEnd(),
+      heading,
+      line: fence.line
+    };
+    const tagged = headings.findLast((entry) => entry.sid);
+    if (tagged) {
+      block.sid = tagged.sid;
+      if (tagged !== headings.at(-1)) {
+        block.sidInherited = true;
+      }
+    }
+    blocks.push(block);
   };
 
   for (const [index, text] of markdown.split(/\r?\n/).entries()) {
@@ -75,7 +95,10 @@ export const extractMermaidBlocks = (markdown: string): MermaidBlock[] => {
 
     const headingMatch = HEADING.exec(text);
     if (headingMatch) {
-      heading = headingMatch[1];
+      const [, hashes, text] = headingMatch;
+      heading = text;
+      headings = headings.filter((entry) => entry.level < hashes.length);
+      headings.push({ level: hashes.length, sid: SID.exec(text)?.[1] });
     }
   }
 

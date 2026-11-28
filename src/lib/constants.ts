@@ -25,10 +25,16 @@ export const TID = {
   livePreviewButton: 'live-preview-button',
   markdownBlockCode: 'markdown-block-code',
   markdownBlockItem: 'markdown-block-item',
+  markdownDocGoto: 'markdown-doc-goto',
   markdownFileInput: 'markdown-file-input',
   markdownNoBlocks: 'markdown-no-blocks',
   markdownOpenButton: 'markdown-open-button',
   markdownReloadButton: 'markdown-reload-button',
+  markdownStepDetail: 'markdown-step-detail',
+  markdownTabCode: 'markdown-tab-code',
+  markdownTabDoc: 'markdown-tab-doc',
+  markdownTabStep: 'markdown-tab-step',
+  markdownTreeToggle: 'markdown-tree-toggle',
   themeToggleButton: 'theme-toggle-button'
 } as const;
 

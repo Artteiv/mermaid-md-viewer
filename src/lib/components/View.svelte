@@ -14,12 +14,15 @@
   let {
     isLivePreview = false,
     normalizedViewport,
+    onRender,
     panZoomState = new PanZoomState(),
     shouldShowGrid = true,
     updatePanZoomState = true
   }: {
     isLivePreview?: boolean;
     normalizedViewport?: NormalizedViewport;
+    /** Called with each newly rendered diagram. */
+    onRender?: (svg: SVGSVGElement) => void;
     panZoomState?: PanZoomState;
     shouldShowGrid?: boolean;
     updatePanZoomState?: boolean;
@@ -117,6 +120,9 @@
           viewId: uniqueID('graph-')
         });
         diagramType = detectedDiagramType;
+        if (graphDiv) {
+          onRender?.(graphDiv);
+        }
         if (graphDiv && state.panZoom) {
           handlePanZoom(state, graphDiv, liveViewport, livePreview);
         }

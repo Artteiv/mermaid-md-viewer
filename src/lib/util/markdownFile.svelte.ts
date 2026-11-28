@@ -1,4 +1,5 @@
 import { extractMermaidBlocks, type MermaidBlock } from './markdownBlocks';
+import { buildBlockTree, extractStepDetails, type StepDetail, type TreeNode } from './reviewDoc';
 import { updateCode } from './state.svelte';
 
 // Minimal typings for the File System Access API (Chromium only). A handle
@@ -15,6 +16,12 @@ export const MARKDOWN_EXTENSIONS = ['.md', '.markdown', '.mdx'];
 let name = $state<string>();
 let blocks = $state.raw<MermaidBlock[]>([]);
 let selectedIndex = $state(0);
+let text = $state('');
+let steps = $state.raw<Record<string, StepDetail>>({});
+let tree = $state.raw<TreeNode[]>([]);
+let selectedStepKey = $state<string>();
+export type PanelTab = 'code' | 'doc' | 'step';
+let panelTab = $state<PanelTab>('step');
 // `servedPath` is a file read from disk by the `mermaid-md-viewer` server.
 let source: { file: File; handle?: FileHandle } | { servedPath: string } | undefined;
 
@@ -25,30 +32,62 @@ export const markdownFile = {
   get name(): string | undefined {
     return name;
   },
+  get panelTab(): PanelTab {
+    return panelTab;
+  },
   get selectedBlock(): MermaidBlock | undefined {
     return blocks[selectedIndex];
   },
   get selectedIndex(): number {
     return selectedIndex;
+  },
+  get selectedStepKey(): string | undefined {
+    return selectedStepKey;
+  },
+  get steps(): Record<string, StepDetail> {
+    return steps;
+  },
+  /** Raw markdown of the file, for the document tab. */
+  get text(): string {
+    return text;
+  },
+  get tree(): TreeNode[] {
+    return tree;
+  }
+};
+
+export const setPanelTab = (tab: PanelTab): void => {
+  panelTab = tab;
+};
+
+/** Shows the data of one step (key from `stepKey`), or clears it. */
+export const selectStep = (key: string | undefined): void => {
+  selectedStepKey = key;
+  if (key) {
+    panelTab = 'step';
   }
 };
 
 export const selectBlock = (index: number): void => {
   selectedIndex = index;
+  selectedStepKey = undefined;
   updateCode(blocks[index]?.code ?? '', { resetPanZoom: true, updateDiagram: true });
 };
 
-const show = (fileName: string, text: string, keepSelection: boolean) => {
+const show = (fileName: string, markdown: string, keepSelection: boolean) => {
   name = fileName;
-  blocks = extractMermaidBlocks(text);
+  text = markdown;
+  blocks = extractMermaidBlocks(markdown);
+  steps = extractStepDetails(markdown);
+  tree = buildBlockTree(blocks);
   selectBlock(keepSelection && selectedIndex < blocks.length ? selectedIndex : 0);
 };
 
 const load = async (file: File, handle: FileHandle | undefined, keepSelection: boolean) => {
-  const text = await file.text();
+  const markdown = await file.text();
   source = { file, handle };
   setFileParam(undefined);
-  show(file.name, text, keepSelection);
+  show(file.name, markdown, keepSelection);
 };
 
 const SERVED_FILE_URL = '/__markdown-file';

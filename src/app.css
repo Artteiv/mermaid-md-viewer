@@ -1,6 +1,7 @@
 @import '@fontsource-variable/recursive/crsv.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@plugin '@tailwindcss/typography';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -116,4 +117,24 @@ body {
 
 .d {
   @apply border border-red-500;
+}
+
+/* Clickable step numbers in a rendered diagram (markdown viewer). */
+#container .step-link {
+  cursor: pointer;
+}
+#container .step-link:hover {
+  filter: brightness(1.5);
+}
+#container text.step-has-data {
+  fill: #ffb74d !important;
+  font-weight: 700;
+}
+#container g.step-has-data > :is(rect, polygon, circle, path):first-child {
+  stroke: #ffb74d !important;
+  stroke-width: 2px !important;
+}
+#container .step-selected {
+  outline: 3px solid #ffb74d;
+  outline-offset: 2px;
 }

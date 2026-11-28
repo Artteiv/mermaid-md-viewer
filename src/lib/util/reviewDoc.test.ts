@@ -207,6 +207,38 @@ describe('API signature extraction and resolution', () => {
     ]);
   });
 
+  it('stops path extraction before opening brackets/parens and handles br tags', () => {
+    expect(extractApiSignatures('2. GET /v1/admin/questions/facets(đặt trước :id)')).toEqual([
+      'GET /v1/admin/questions/facets'
+    ]);
+    expect(extractApiSignatures('10. GET /v1/admin/question-groups/:id(+ imageMedia)')).toEqual([
+      'GET /v1/admin/question-groups/:id'
+    ]);
+    expect(
+      extractApiSignatures(
+        '5. GET /v1/admin/questions/:id + /:id/usage<br/>PATCH /v1/admin/questions/:id'
+      )
+    ).toEqual([
+      'GET /v1/admin/questions/:id',
+      'GET /v1/admin/questions/:id/usage',
+      'PATCH /v1/admin/questions/:id'
+    ]);
+  });
+
+  it('preserves {id} params, strips pipe/trailing punctuation, ignores lowercase prose, and keeps full +paths', () => {
+    expect(extractApiSignatures('GET /users/{id}')).toEqual(['GET /users/{id}']);
+    expect(extractApiSignatures('A -->|GET /users| B')).toEqual(['GET /users']);
+    expect(extractApiSignatures('Gọi GET /users. hoặc POST /v1/items;')).toEqual([
+      'GET /users',
+      'POST /v1/items'
+    ]);
+    expect(extractApiSignatures('we get /tmp files and post /notes')).toEqual([]);
+    expect(extractApiSignatures('GET /v1/orders + /v1/stats')).toEqual([
+      'GET /v1/orders',
+      'GET /v1/stats'
+    ]);
+  });
+
   it('indexes step details by API signature and resolves keys from edge text', () => {
     const steps = extractStepDetails(
       [

@@ -25,7 +25,7 @@
   import { notify } from '#lib/util/notify.js';
   import { PanZoomState } from '#lib/util/panZoom.js';
   import { validatedState, verifyState } from '#lib/util/state.svelte.js';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   const panZoomState = new PanZoomState();
 
@@ -53,23 +53,22 @@
   let renderedSvg: SVGSVGElement | undefined = $state.raw();
 
   $effect(() => {
-    if (!renderedSvg) {
+    const svg = renderedSvg;
+    if (!svg) {
       return;
     }
-    highlightStepInSvg(renderedSvg, markdownFile.selectedStepKey);
-  });
-
-  const onRender = (svg: SVGSVGElement) => {
-    renderedSvg = svg;
     const block = markdownFile.selectedBlock;
+    const steps = markdownFile.steps;
+    const blocks = markdownFile.blocks;
+    const apiIndex = markdownFile.apiStepIndex;
     const sid = block && !block.sidInherited ? block.sid : undefined;
     const getStepRef = (step: string): { key: string; kind: StepRefKind } => {
       if (!sid) {
         return { key: '', kind: 'none' };
       }
       const key = stepKey(sid, step);
-      const hasDetail = key in markdownFile.steps;
-      const hasZoom = blockIndexBySid(markdownFile.blocks, `${sid}.${step}`) !== -1;
+      const hasDetail = key in steps;
+      const hasZoom = blockIndexBySid(blocks, `${sid}.${step}`) !== -1;
       if (hasDetail && hasZoom) {
         return { key, kind: 'both' };
       }
@@ -81,13 +80,26 @@
       }
       return { key, kind: 'none' };
     };
-    bindStepLinks(svg, {
+    const cleanup = bindStepLinks(svg, {
+      getSelectedKey: () => markdownFile.selectedStepKey,
       getStepRef,
       onFocusElement: (element) => panZoomState.focusElement(element),
       onSelectKey: (key) => selectStep(key),
-      resolveTextKeys: (text) => resolveApiStepKeys(text, markdownFile.apiStepIndex)
+      resolveTextKeys: (text) => resolveApiStepKeys(text, apiIndex)
     });
-    highlightStepInSvg(svg, markdownFile.selectedStepKey);
+    untrack(() => highlightStepInSvg(svg, markdownFile.selectedStepKey));
+    return cleanup;
+  });
+
+  $effect(() => {
+    if (!renderedSvg) {
+      return;
+    }
+    highlightStepInSvg(renderedSvg, markdownFile.selectedStepKey);
+  });
+
+  const onRender = (svg: SVGSVGElement) => {
+    renderedSvg = svg;
   };
 
   const onFocusStep = (key: string) => {

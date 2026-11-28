@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { buildApiStepIndex, extractStepDetails, resolveApiStepKeys } from './reviewDoc';
 import { bindStepLinks, findStepElementInSvg, highlightStepInSvg } from './stepLinks';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -117,5 +118,74 @@ describe('bindStepLinks', () => {
     expect(onSelectKey).toHaveBeenLastCalledWith('S1-2');
     expect(onFocusElement).toHaveBeenCalledWith(edgeLabel);
     expect(findStepElementInSvg(svg, 'S1-6')).toBe(edgeLabel);
+  });
+
+  it('preserves word boundaries across <br> inside flowchart nodes and edge labels', () => {
+    const steps = extractStepDetails(
+      [
+        '<details id="S1-2"><summary>S1 › 2 — GET /v1/admin/questions/units</summary>\na\n</details>',
+        '<details id="S1-8"><summary>S1 › 8 — GET /v1/admin/questions/facets</summary>\nb\n</details>',
+        '<details id="S2-5"><summary>S2 › 5 — GET /v1/admin/question-groups/:id/usage</summary>\nc\n</details>'
+      ].join('\n')
+    );
+    const apiIndex = buildApiStepIndex(steps);
+    const svg = createSvg(`
+      <g class="node"><rect width="120" height="50"/><foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>2. GET /v1/admin/questions/facets<br>(đặt trước :id)</p></span></div></foreignObject></g>
+      <g class="node"><rect width="120" height="50"/><foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel"><p>3. GET /v1/admin/questions/units<br>đặt trước :id</p></span></div></foreignObject></g>
+      <g class="edgeLabel"><g class="label"><foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">GET /v1/admin/question-groups/:id/usage<br>gom theo đề</span></div></foreignObject></g></g>
+    `);
+    const onSelectKey = vi.fn();
+    bindStepLinks(svg, {
+      getStepRef: () => ({ key: '', kind: 'none' }),
+      onSelectKey,
+      resolveTextKeys: (text) => resolveApiStepKeys(text, apiIndex)
+    });
+
+    const nodes = svg.querySelectorAll('g.node');
+    expect(nodes[0].classList.contains('step-link')).toBe(true);
+    expect(nodes[1].classList.contains('step-link')).toBe(true);
+    const edgeLabel = svg.querySelector('g.edgeLabel');
+    expect(edgeLabel?.classList.contains('step-edge-link')).toBe(true);
+
+    nodes[0].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).toHaveBeenLastCalledWith('S1-8');
+    nodes[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).toHaveBeenLastCalledWith('S1-2');
+    edgeLabel?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).toHaveBeenLastCalledWith('S2-5');
+  });
+
+  it('cleans up badges and listeners on re-bind and syncs cycling with external selection', () => {
+    const svg = createSvg(`
+      <g>
+        <text class="messageText">GET /v1/a</text>
+        <text class="sequenceNumber" x="10" y="20">1</text>
+      </g>
+      <g class="edgeLabel"><g class="label"><foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">GET /v1/a + /b</span></div></foreignObject></g></g>
+    `);
+    let selectedKey: string | undefined = 'S1-1';
+    const onSelectKey = vi.fn((key: string) => {
+      selectedKey = key;
+    });
+
+    const cleanup = bindStepLinks(svg, {
+      getSelectedKey: () => selectedKey,
+      getStepRef: (step) => ({ key: `S1-${step}`, kind: 'data' }),
+      onSelectKey,
+      resolveTextKeys: () => ['S1-1', 'S1-2']
+    });
+
+    // External selection is already S1-1, so first click on combined edge should advance to S1-2.
+    const edgeLabel = svg.querySelector('g.edgeLabel');
+    edgeLabel?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).toHaveBeenLastCalledWith('S1-2');
+
+    // Cleanup removes injected badges and aborts old listeners (simulating Reload with removed details).
+    cleanup();
+    expect(svg.querySelectorAll('circle.step-seq-badge')).toHaveLength(0);
+    expect(edgeLabel?.classList.contains('step-edge-link')).toBe(false);
+    onSelectKey.mockClear();
+    edgeLabel?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).not.toHaveBeenCalled();
   });
 });

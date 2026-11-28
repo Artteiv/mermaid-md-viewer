@@ -4,6 +4,8 @@ const STEP_LABEL = /^(\d+)\./;
 export type StepRefKind = 'both' | 'data' | 'none' | 'zoom';
 
 export interface StepLinkOptions {
+  /** Returns the currently selected step key from the host store so cycling stays in sync. */
+  getSelectedKey?: () => string | undefined;
   /** Resolves a diagram-local step number (e.g. `2`) to its target key and kind. */
   getStepRef: (step: string) => { key: string; kind: StepRefKind };
   /** Called on double-click to pan/zoom the viewport to the clicked SVG element. */
@@ -13,6 +15,37 @@ export interface StepLinkOptions {
   /** Optional resolver matching text (edge labels, node labels) to `<details>` keys by API signature. */
   resolveTextKeys?: (text: string) => string[];
 }
+
+const BREAK_TAGS = new Set(['BR', 'DIV', 'LI', 'P', 'TSPAN']);
+
+/** Reads text from an SVG/HTML subtree while preserving spaces across `<br>` and block boundaries. */
+const extractReadableText = (root: Element): string => {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      if (node.textContent) {
+        parts.push(node.textContent);
+      }
+      return;
+    }
+    if (node.nodeType !== 1) {
+      return;
+    }
+    const el = node as Element;
+    const isBreak = BREAK_TAGS.has(el.tagName.toUpperCase());
+    if (isBreak) {
+      parts.push(' ');
+    }
+    for (const child of el.childNodes) {
+      walk(child);
+    }
+    if (isBreak) {
+      parts.push(' ');
+    }
+  };
+  walk(root);
+  return parts.join('').replaceAll(/\s+/g, ' ').trim();
+};
 
 const safeBBox = (element: SVGGraphicsElement): DOMRect | undefined => {
   try {
@@ -89,11 +122,11 @@ const addNodeBadge = (
   node: SVGGElement,
   keyAttr: string,
   kind: Exclude<StepRefKind, 'none'>
-): void => {
+): SVGGElement | undefined => {
   const shape = node.querySelector<SVGGraphicsElement>(':scope > :is(rect, polygon, circle, path)');
   const box = (shape && safeBBox(shape)) ?? safeBBox(node);
   if (!box) {
-    return;
+    return undefined;
   }
   const label = kind === 'zoom' ? '↗' : kind === 'both' ? 'i↗' : 'i';
   const width = label.length > 1 ? 26 : 18;
@@ -124,6 +157,7 @@ const addNodeBadge = (
     text
   );
   node.append(group);
+  return group;
 };
 
 /**
@@ -133,9 +167,15 @@ const addNodeBadge = (
  * - Flowcharts: binds numbered `g.node` blocks (by step or API signature) with a
  *   corner badge, and binds `g.edgeLabel` elements whose text matches an API signature.
  */
-export const bindStepLinks = (svg: SVGSVGElement, options: StepLinkOptions): void => {
-  const { getStepRef, onFocusElement, onSelectKey, resolveTextKeys } = options;
+export const bindStepLinks = (svg: SVGSVGElement, options: StepLinkOptions): (() => void) => {
+  const { getSelectedKey, getStepRef, onFocusElement, onSelectKey, resolveTextKeys } = options;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const injected: Element[] = [];
+  const bound: Element[] = [];
   let lastSelectedKey: string | undefined;
+
+  const currentKey = () => getSelectedKey?.() ?? lastSelectedKey;
 
   const attach = (element: Element, keys: string[], extraClass?: string) => {
     const keyAttr = keys.join(' ');
@@ -144,28 +184,38 @@ export const bindStepLinks = (svg: SVGSVGElement, options: StepLinkOptions): voi
       element.classList.add(extraClass);
     }
     element.setAttribute('data-step-keys', keyAttr);
-    element.addEventListener('click', (event) => {
-      event.stopPropagation();
-      // Ignore the second click of a double-click so dblclick focuses without cycling/unselecting.
-      if (event instanceof MouseEvent && event.detail > 1) {
-        return;
-      }
-      const currentIndex = lastSelectedKey ? keys.indexOf(lastSelectedKey) : -1;
-      const nextKey = keys[(currentIndex + 1) % keys.length];
-      lastSelectedKey = nextKey;
-      highlightStepInSvg(svg, nextKey);
-      onSelectKey(nextKey);
-    });
-    element.addEventListener('dblclick', (event) => {
-      event.stopPropagation();
-      event.preventDefault();
-      const activeKey =
-        lastSelectedKey && keys.includes(lastSelectedKey) ? lastSelectedKey : keys[0];
-      lastSelectedKey = activeKey;
-      highlightStepInSvg(svg, activeKey);
-      onSelectKey(activeKey);
-      onFocusElement?.(element);
-    });
+    bound.push(element);
+    element.addEventListener(
+      'click',
+      (event) => {
+        event.stopPropagation();
+        // Ignore the second click of a double-click so dblclick focuses without cycling/unselecting.
+        if (event instanceof MouseEvent && event.detail > 1) {
+          return;
+        }
+        const active = currentKey();
+        const currentIndex = active ? keys.indexOf(active) : -1;
+        const nextKey = keys[(currentIndex + 1) % keys.length];
+        lastSelectedKey = nextKey;
+        highlightStepInSvg(svg, nextKey);
+        onSelectKey(nextKey);
+      },
+      { signal }
+    );
+    element.addEventListener(
+      'dblclick',
+      (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        const active = currentKey();
+        const activeKey = active && keys.includes(active) ? active : keys[0];
+        lastSelectedKey = activeKey;
+        highlightStepInSvg(svg, activeKey);
+        onSelectKey(activeKey);
+        onFocusElement?.(element);
+      },
+      { signal }
+    );
   };
 
   const sequenceNumbers = [...svg.querySelectorAll<SVGTextElement>('text.sequenceNumber')];
@@ -182,13 +232,14 @@ export const bindStepLinks = (svg: SVGSVGElement, options: StepLinkOptions): voi
       ref.kind !== 'none'
         ? [ref.key]
         : pairMessages && resolveTextKeys
-          ? resolveTextKeys(messageTexts[index].textContent ?? '')
+          ? resolveTextKeys(extractReadableText(messageTexts[index]))
           : [];
     if (matchedKeys.length === 0) {
       continue;
     }
     const badge = addSequenceBadge(numberEl, matchedKeys.join(' '));
     if (badge) {
+      injected.push(badge);
       attach(badge, matchedKeys);
     }
     attach(numberEl, matchedKeys);
@@ -198,27 +249,50 @@ export const bindStepLinks = (svg: SVGSVGElement, options: StepLinkOptions): voi
   }
 
   for (const node of svg.querySelectorAll<SVGGElement>('g.node')) {
-    const text = node.textContent?.trim() ?? '';
+    const text = extractReadableText(node);
     const step = STEP_LABEL.exec(text)?.[1];
     const ref = step ? getStepRef(step) : undefined;
     if (ref && ref.kind !== 'none') {
-      addNodeBadge(node, ref.key, ref.kind);
+      const badge = addNodeBadge(node, ref.key, ref.kind);
+      if (badge) {
+        injected.push(badge);
+      }
       attach(node, [ref.key]);
       continue;
     }
     const apiKeys = resolveTextKeys?.(text) ?? [];
     if (apiKeys.length > 0) {
-      addNodeBadge(node, apiKeys.join(' '), 'data');
+      const badge = addNodeBadge(node, apiKeys.join(' '), 'data');
+      if (badge) {
+        injected.push(badge);
+      }
       attach(node, apiKeys);
     }
   }
 
   if (resolveTextKeys) {
     for (const edgeLabel of svg.querySelectorAll<SVGGElement>('g.edgeLabel')) {
-      const apiKeys = resolveTextKeys(edgeLabel.textContent ?? '');
+      const apiKeys = resolveTextKeys(extractReadableText(edgeLabel));
       if (apiKeys.length > 0) {
         attach(edgeLabel, apiKeys, 'step-edge-link');
       }
     }
   }
+
+  return () => {
+    controller.abort();
+    for (const el of injected) {
+      el.remove();
+    }
+    for (const el of bound) {
+      el.classList.remove(
+        'step-link',
+        'step-has-data',
+        'step-message-link',
+        'step-edge-link',
+        'step-selected'
+      );
+      el.removeAttribute('data-step-keys');
+    }
+  };
 };

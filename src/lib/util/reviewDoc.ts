@@ -32,11 +32,23 @@ export interface TreeNode {
 /** Key of the data of step `step` in diagram `sid`: `S1-2` (the diagram zooming into it is `S1.2`). */
 export const stepKey = (sid: string, step: string): string => `${sid}-${step}`;
 
-const API_BASE_RE = /\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\/[^\s,)+?"'`<>]*)/gi;
-const API_PLUS_SUFFIX_RE = /^\s*\+\s*(\/[^\s,)+?"'`<>]*)/;
+const API_BASE_RE = /\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\/[^\s,()+?"'`<>|[\]]*)/g;
+const API_PLUS_SUFFIX_RE = /^\s*\+\s*(\/[^\s,()+?"'`<>|[\]]*)/;
+
+const cleanApiPath = (raw: string): string =>
+  raw.replace(/[.,;:]+$/, '').replace(/\/+$/, '') || '/';
 
 const joinApiPath = (basePath: string, suffix: string): string => {
   const firstSegment = /^\/[^/]*/.exec(suffix)?.[0];
+  const baseRoot = /^\/[^/]*/.exec(basePath)?.[0];
+  if (
+    firstSegment &&
+    baseRoot &&
+    firstSegment === baseRoot &&
+    suffix.length > firstSegment.length
+  ) {
+    return suffix;
+  }
   if (firstSegment && basePath.endsWith(firstSegment)) {
     return `${basePath.slice(0, -firstSegment.length)}${suffix}`;
   }
@@ -49,7 +61,7 @@ const joinApiPath = (basePath: string, suffix: string): string => {
  * `GET /v1/admin/questions/:id + /:id/usage`.
  */
 export const extractApiSignatures = (text: string): string[] => {
-  const normalized = text.replaceAll(/\s+/g, ' ');
+  const normalized = text.replaceAll(/<br\s*\/?>/gi, ' ').replaceAll(/\s+/g, ' ');
   const results: string[] = [];
   const seen = new Set<string>();
   const add = (signature: string) => {
@@ -60,8 +72,8 @@ export const extractApiSignatures = (text: string): string[] => {
   };
 
   for (const match of normalized.matchAll(API_BASE_RE)) {
-    const method = match[1].toUpperCase();
-    const basePath = match[2].replace(/\/+$/, '') || '/';
+    const method = match[1];
+    const basePath = cleanApiPath(match[2]);
     add(`${method} ${basePath}`);
 
     let cursor = (match.index ?? 0) + match[0].length;
@@ -70,8 +82,8 @@ export const extractApiSignatures = (text: string): string[] => {
       if (!plus) {
         break;
       }
-      const suffix = plus[1].replace(/\/+$/, '');
-      if (suffix) {
+      const suffix = cleanApiPath(plus[1]);
+      if (suffix !== '/') {
         add(`${method} ${joinApiPath(basePath, suffix)}`);
       }
       cursor += plus[0].length;

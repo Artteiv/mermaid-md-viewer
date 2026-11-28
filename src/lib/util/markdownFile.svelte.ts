@@ -3,6 +3,7 @@ import {
   buildApiStepIndex,
   buildBlockTree,
   extractStepDetails,
+  resolveReloadedBlockIndex,
   type StepDetail,
   type TreeNode
 } from './reviewDoc';
@@ -84,26 +85,6 @@ export const selectBlock = (index: number, preserveStepKey?: string): void => {
   updateCode(blocks[index]?.code ?? '', { resetPanZoom: true, updateDiagram: true });
 };
 
-const resolveReloadedIndex = (
-  previous: MermaidBlock | undefined,
-  previousIndex: number,
-  nextBlocks: MermaidBlock[]
-): number => {
-  if (previous?.sid && !previous.sidInherited) {
-    const bySid = nextBlocks.findIndex((b) => b.sid === previous.sid && !b.sidInherited);
-    if (bySid !== -1) {
-      return bySid;
-    }
-  }
-  if (previous?.heading) {
-    const byHeading = nextBlocks.findIndex((b) => b.heading === previous.heading);
-    if (byHeading !== -1) {
-      return byHeading;
-    }
-  }
-  return previousIndex < nextBlocks.length ? previousIndex : 0;
-};
-
 const show = (fileName: string, markdown: string, keepSelection: boolean) => {
   const previousBlock = keepSelection ? blocks[selectedIndex] : undefined;
   const previousIndex = selectedIndex;
@@ -116,7 +97,9 @@ const show = (fileName: string, markdown: string, keepSelection: boolean) => {
   apiStepIndex = buildApiStepIndex(steps);
   tree = buildBlockTree(blocks);
 
-  const nextIndex = keepSelection ? resolveReloadedIndex(previousBlock, previousIndex, blocks) : 0;
+  const nextIndex = keepSelection
+    ? resolveReloadedBlockIndex(previousBlock, previousIndex, blocks)
+    : 0;
   const preservedStep = previousStepKey && previousStepKey in steps ? previousStepKey : undefined;
   selectBlock(nextIndex, preservedStep);
 };

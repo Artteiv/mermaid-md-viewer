@@ -119,4 +119,20 @@ describe('extractMermaidBlocks', () => {
     expect(blocks[1]).toMatchObject({ heading: 'S1 — Main', sid: 'S1' });
     expect(blocks[1].sidInherited).toBeUndefined();
   });
+
+  it('closes details depth when </details> appears inline on the same line', () => {
+    const markdown = [
+      '## S1 — Main',
+      '<details id="S1-1"><summary>x</summary>inline body</details>',
+      '## S2 — Next',
+      '```mermaid',
+      'pie',
+      '```'
+    ].join('\n');
+
+    expect(extractMermaidBlocks(markdown)[0]).toMatchObject({
+      heading: 'S2 — Next',
+      sid: 'S2'
+    });
+  });
 });

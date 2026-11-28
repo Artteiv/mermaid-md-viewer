@@ -168,6 +168,45 @@ export const extractStepDetails = (markdown: string): Record<string, StepDetail>
 export const blockIndexBySid = (blocks: MermaidBlock[], sid: string): number =>
   blocks.findIndex((block) => block.sid === sid && !block.sidInherited);
 
+/**
+ * Picks which block to keep selected after Reload: stays at `previousIndex` if
+ * the block there still matches the previous identity (preserving position when
+ * multiple diagrams share a heading), otherwise follows `sid`, `heading` or `code`.
+ */
+export const resolveReloadedBlockIndex = (
+  previous: MermaidBlock | undefined,
+  previousIndex: number,
+  nextBlocks: MermaidBlock[]
+): number => {
+  if (nextBlocks.length === 0) {
+    return 0;
+  }
+  if (!previous) {
+    return previousIndex < nextBlocks.length ? previousIndex : 0;
+  }
+  const atSameIndex = nextBlocks[previousIndex];
+  if (atSameIndex && atSameIndex.sid === previous.sid && atSameIndex.heading === previous.heading) {
+    return previousIndex;
+  }
+  if (previous.sid && !previous.sidInherited) {
+    const bySid = nextBlocks.findIndex((b) => b.sid === previous.sid && !b.sidInherited);
+    if (bySid !== -1) {
+      return bySid;
+    }
+  }
+  const byCode = nextBlocks.findIndex((b) => b.code === previous.code);
+  if (byCode !== -1) {
+    return byCode;
+  }
+  if (previous.heading) {
+    const byHeading = nextBlocks.findIndex((b) => b.heading === previous.heading);
+    if (byHeading !== -1) {
+      return byHeading;
+    }
+  }
+  return previousIndex < nextBlocks.length ? previousIndex : 0;
+};
+
 const STEP_TITLE_PREFIX = /^S\d+(?:\.\d+)*\s*[›>]\s*\d+\s*[—–-]\s*/;
 const ZOOM_HEADING_PREFIX = /^S\d+(?:\.\d+)*\s*[—–.:-]\s*/;
 

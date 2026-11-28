@@ -6,6 +6,7 @@ import {
   extractApiSignatures,
   extractStepDetails,
   resolveApiStepKeys,
+  resolveReloadedBlockIndex,
   stepKey,
   stepRefsForBlock
 } from './reviewDoc';
@@ -251,5 +252,22 @@ describe('API signature extraction and resolution', () => {
       'S2-3',
       'S2-5'
     ]);
+  });
+});
+
+describe('resolveReloadedBlockIndex', () => {
+  it('stays on the second block under the same heading when reloading in place', () => {
+    const blocks = extractMermaidBlocks(
+      ['## S1 — Flow', ...fence('pie'), ...fence('gantt')].join('\n')
+    );
+    expect(resolveReloadedBlockIndex(blocks[1], 1, blocks)).toBe(1);
+  });
+
+  it('follows the same sid when a new block is inserted above it', () => {
+    const before = extractMermaidBlocks(['## S2 — Target', ...fence('pie')].join('\n'));
+    const after = extractMermaidBlocks(
+      ['## S1 — Added', ...fence('gantt'), '## S2 — Target', ...fence('pie')].join('\n')
+    );
+    expect(resolveReloadedBlockIndex(before[0], 0, after)).toBe(1);
   });
 });

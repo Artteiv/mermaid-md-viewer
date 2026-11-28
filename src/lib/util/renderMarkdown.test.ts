@@ -19,4 +19,12 @@ describe('renderMarkdown', () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).not.toMatch(/href="#s1"[^>]*target="_blank"/);
   });
+
+  it('escapes link titles safely and handles raw HTML anchors without allowing arbitrary target', () => {
+    const html = renderMarkdown(
+      '[a](https://example.com "x\\" style=\\"position:fixed\\"") <a href="#local" target="_blank">local</a>'
+    );
+    expect(html).not.toContain('style="position:fixed"');
+    expect(html).not.toMatch(/href="#local"[^>]*target="_blank"/);
+  });
 });

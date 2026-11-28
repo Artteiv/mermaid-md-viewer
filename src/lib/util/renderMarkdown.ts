@@ -3,6 +3,24 @@ import { Marked } from 'marked';
 
 const EXTERNAL_LINK = /^https?:\/\//i;
 
+let externalLinkHookInstalled = false;
+
+const ensureExternalLinkHook = () => {
+  if (externalLinkHookInstalled) {
+    return;
+  }
+  externalLinkHookInstalled = true;
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (node.tagName === 'A') {
+      const href = node.getAttribute('href') ?? '';
+      if (EXTERNAL_LINK.test(href)) {
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+  });
+};
+
 /**
  * Renders markdown to sanitized HTML. The file may come from anywhere, so
  * everything goes through DOMPurify. `mermaidBlock` replaces each ```mermaid
@@ -12,6 +30,7 @@ export const renderMarkdown = (
   markdown: string,
   mermaidBlock?: (code: string, index: number) => string
 ): string => {
+  ensureExternalLinkHook();
   let index = 0;
   const marked = new Marked({
     renderer: {
@@ -20,18 +39,8 @@ export const renderMarkdown = (
         return language === 'mermaid' && mermaidBlock
           ? mermaidBlock(text.trimEnd(), index++)
           : false;
-      },
-      link({ href, title, tokens }) {
-        const label = this.parser.parseInline(tokens);
-        const titleAttr = title ? ` title="${title}"` : '';
-        const externalAttrs = EXTERNAL_LINK.test(href)
-          ? ' target="_blank" rel="noopener noreferrer"'
-          : '';
-        return `<a href="${href}"${titleAttr}${externalAttrs}>${label}</a>`;
       }
     }
   });
-  return DOMPurify.sanitize(marked.parse(markdown, { async: false }), {
-    ADD_ATTR: ['target']
-  });
+  return DOMPurify.sanitize(marked.parse(markdown, { async: false }));
 };

@@ -42,7 +42,7 @@ Build one connected explanation in this order:
 
 These are reading roles, not required figures. One end-to-end sequence can serve as both overview and happy path. Add an expansion only when it answers a concrete question about a parent step.
 
-Naming: the overview is `S0` and its steps are numbered 1, 2, 3… (sequence diagrams use `autonumber`; flowchart nodes start their label with the number, e.g. `3. Chuẩn bị yêu cầu`). A detail diagram of step 3 is `S0.3`; a deeper one of its step 2 is `S0.3.2`. Every heading that holds a diagram starts with its id (`## S1 — …`, `### S5.1 — …`), including data and lifecycle sections; the viewer builds its diagram tree from these ids. Each detail diagram opens with its parent mapping, e.g. "S0.3 phóng to bước 3 — chuẩn bị yêu cầu — của S0". That step must exist in its parent. Keep names and interfaces consistent across diagrams. New top-level capabilities or cross-boundary interactions belong in the overview; internal helpers can stay in their expansion.
+Naming: the overview is `S0` and its steps are numbered 1, 2, 3… (sequence diagrams use `autonumber`; flowchart nodes start their label with the number, e.g. `3. Chuẩn bị yêu cầu`). A detail diagram of step 3 is `S0.3`; a deeper one of its step 2 is `S0.3.2`. Every heading that holds a diagram starts with its id (`## S1 — …`, `### S5.1 — …`), including data and lifecycle sections; the viewer builds its diagram tree from these ids. Keep diagram headings plain text (no backticks or bold) because the viewer's tree renders them literally. Each detail diagram opens with its parent mapping, e.g. "S0.3 phóng to bước 3 — chuẩn bị yêu cầu — của S0". That step must exist in its parent. Keep names and interfaces consistent across diagrams. New top-level capabilities or cross-boundary interactions belong in the overview; internal helpers can stay in their expansion.
 
 When the subject spans several flows (typical for a PR or branch):
 
@@ -92,16 +92,41 @@ Self-checks before keeping a diagram:
   - **Phase outcome:** a `Note over` all participants at the end, saying what is now true and, for intermediate phases, what is not true yet (e.g. "Requests created, on-chain allowance has not changed yet").
   - **Local obligation:** a note on one participant for work no arrow shows (persist an idempotency key, validate locally, wait). Use `Note left of` / `Note right of` so it does not sit across the lifeline.
   - Two lines at most per note; never restate what an arrow already says. Mark phases with notes, not `rect`, which is reserved for new/changed marking.
-- **Step data:** request and response payloads, validation limits, error codes and example rows belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages):
+- **Step data:** request inputs, response shape, limits and error codes belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages). Keep each block light and scannable for the viewer's narrow Step pane, using `####` sections in this order (omit any that do not apply):
 
-  ```text
-  <details id="S1-2"><summary>S1 › 2 — GET /v1/admin/questions</summary>
+  ````text
+  <details id="S2-5"><summary>S2 › 5 — GET /v1/admin/questions/:id/usage</summary>
 
-  …markdown: request, response, limits, errors…
-  </details>
+  #### Params
+
+  - `id` (path, `uuid`) — id câu hỏi
+
+  #### Response (`200 OK`, minh họa)
+
+  ```json
+  [
+    {
+      "examId": "e4...",
+      "examTitle": "Đề 04",
+      "examStatus": "published",
+      "sectionId": "s2...",
+      "skill": "reading",
+      "number": 19
+    }
+  ]
   ```
 
-  `S1-2` is the data of step 2 of `S1`; `S1.2` is the diagram zooming into that step. Field names must match the code; mark example values as illustrative. In the viewer, clicking step 2 of `S1` shows this block next to the diagram.
+  #### Errors
+
+  - `404 question_not_found` — không tìm thấy câu theo `id`
+  </details>
+  ````
+
+  - **Params / Body:** one field per bullet (`- \`field\` (\`type\`) — short description`), never a comma-separated sentence. For diffs, group or tag new/changed fields and keep untouched ones brief.
+  - **Response:** show a concrete JSON example with real field names from code (marked illustrative) so the shape is visible at a glance; do not describe nested fields in prose or by internal class/query names.
+  - **Errors:** one bullet per error (`- \`status code\` — condition`), separate from `Params`.
+  - **Notes** _(optional)_: 1–2 short bullets only for non-obvious behavior (sort order, computed field).
+  - `S1-2` is the data of step 2 of `S1`; `S1.2` is the diagram zooming into that step. Clicking step 2 of `S1` in the viewer shows this block next to the diagram.
 
 - Colors and theme: follow the dark-background rules in [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md). Never add `%%{init: ...}%%`, `themeCSS` or theme frontmatter.
 - For change deltas (PR, branch, proposal), state the comparison base and mark new, changed and reused parts; a new column does not make an existing table new. The marking depends on the diagram type:

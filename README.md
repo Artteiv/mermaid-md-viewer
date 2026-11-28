@@ -17,7 +17,7 @@ A read-only local viewer for the Mermaid diagrams in a Markdown file, plus two a
 Needs Node.js 20 or newer. The package is about 3 MB and has no dependencies.
 
 ```bash
-npm install -g https://github.com/Artteiv/mermaid-md-viewer/releases/download/v1.0.1/mermaid-md-viewer-1.0.1.tgz
+npm install -g https://github.com/Artteiv/mermaid-md-viewer/releases/download/v1.1.0/mermaid-md-viewer-1.1.0.tgz
 mermaid-md-viewer install-skills
 ```
 

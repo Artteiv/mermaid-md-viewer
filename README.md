@@ -42,6 +42,7 @@ The script installs dependencies, builds the viewer into `docs/`, links `mermaid
 ```bash
 mermaid-md-viewer docs/design.md      # start (or reuse) the viewer and open the file
 mermaid-md-viewer docs/design.md --no-open --port 5180
+mermaid-md-viewer check docs/*.md       # parse every diagram; exits 1 and names the broken ones
 ```
 
 Pick a diagram in the left tree to render it; diagrams nest by the `S1`, `S1.2` ids at the start of their headings. Below the tree, **Step** shows the data of the step you click in the diagram (numbers with data are highlighted), **Document** shows the whole file with a button for each diagram, and **Code** shows the Mermaid source and any syntax error. Copy the diagram as an image or download PNG/SVG from the toolbar above it. After editing the file, press **Reload**.

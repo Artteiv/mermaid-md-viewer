@@ -5,17 +5,19 @@
 // path, so one server shows a different file per tab; running the command again
 // while a viewer is up just opens another tab on it.
 // `mermaid-md-viewer install-skills` links the agent skills in skills/.
+// `mermaid-md-viewer check <file.md>...` checks the syntax of every diagram.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DEFAULT_PORT = 5180;
 const USAGE = `Usage: mermaid-md-viewer [path/to/file.md] [--port ${DEFAULT_PORT}] [--no-open]
-       mermaid-md-viewer install-skills`;
+       mermaid-md-viewer install-skills
+       mermaid-md-viewer check <file.md>...`;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP_DIR = path.join(ROOT, 'docs');
 
@@ -80,6 +82,26 @@ const parseArgs = (argv) => {
 if (process.argv[2] === 'install-skills') {
   installSkills();
   process.exit(0);
+}
+
+if (process.argv[2] === 'check') {
+  const files = process.argv.slice(3);
+  if (files.length === 0) {
+    fail('Name at least one markdown file to check');
+  }
+  const checker = path.join(APP_DIR, 'cli', 'check.mjs');
+  if (!fs.existsSync(checker)) {
+    fail(`The checker is not built: run \`pnpm build\` in ${ROOT}`);
+  }
+  const { run } = await import(pathToFileURL(checker).href);
+  const inputs = files.map((file) => {
+    const resolved = path.resolve(process.cwd(), file);
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+      fail(`Markdown file not found: ${resolved}`);
+    }
+    return { path: file, text: fs.readFileSync(resolved, 'utf8') };
+  });
+  process.exit(await run(inputs, (line) => console.log(line)));
 }
 
 const args = parseArgs(process.argv.slice(2));

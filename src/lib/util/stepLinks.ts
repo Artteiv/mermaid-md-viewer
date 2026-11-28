@@ -175,7 +175,7 @@ export const bindStepLinks = (svg: SVGSVGElement, options: StepLinkOptions): (()
   const bound: Element[] = [];
   let lastSelectedKey: string | undefined;
 
-  const currentKey = () => getSelectedKey?.() ?? lastSelectedKey;
+  const currentKey = () => (getSelectedKey ? getSelectedKey() : lastSelectedKey);
 
   const attach = (element: Element, keys: string[], extraClass?: string) => {
     const keyAttr = keys.join(' ');

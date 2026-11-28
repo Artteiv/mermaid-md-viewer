@@ -6,13 +6,21 @@
   let root: HTMLDivElement | undefined = $state();
 
   // Each diagram becomes a button that shows it on the right.
-  const html = $derived(
-    renderMarkdown(markdownFile.text, (index) => {
-      const block = markdownFile.blocks[index];
-      const label = block?.sid ?? `#${index + 1}`;
-      return `<button type="button" class="not-prose my-2 block w-full rounded-lg border border-dashed border-muted-foreground/40 px-3 py-2 text-left text-amber-500 hover:bg-muted" data-block="${index}" data-testid="${TID.markdownDocGoto}">▶ Show diagram ${label}</button>`;
-    })
-  );
+  const html = $derived.by(() => {
+    const used: number[] = [];
+    return renderMarkdown(markdownFile.text, (code, fallbackIndex) => {
+      let blockIndex = markdownFile.blocks.findIndex(
+        (candidate, candidateIndex) => !used.includes(candidateIndex) && candidate.code === code
+      );
+      if (blockIndex === -1) {
+        blockIndex = fallbackIndex;
+      }
+      used.push(blockIndex);
+      const block = markdownFile.blocks[blockIndex];
+      const label = block?.sid ?? `#${blockIndex + 1}`;
+      return `<button type="button" class="not-prose my-2 block w-full rounded-lg border border-dashed border-muted-foreground/40 px-3 py-2 text-left text-amber-500 hover:bg-muted" data-block="${blockIndex}" data-testid="${TID.markdownDocGoto}">▶ Show diagram ${label}</button>`;
+    });
+  });
 
   const onclick = (event: MouseEvent) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-block]');

@@ -85,7 +85,7 @@ Self-checks before keeping a diagram:
 
 ## Information density and notation
 
-- Few meaningful blocks, short labels, explanation in prose outside the picture. Split when labels must shrink, arrows tangle or the reader must switch abstraction levels.
+- Few meaningful blocks, short labels (an API keeps its exact `METHOD /full/path`, one per edge — if that crowds `S0`, label the capability and list endpoints in `S0.n`), explanation in prose outside the picture. Split when labels must shrink, arrows tangle or the reader must switch abstraction levels.
 - Label concrete calls, reads, writes, ownership and dependencies. Distinguish foreign keys from logical relationships. State flow inputs and outcomes, and different completion guarantees (sync vs queued, at-least-once, etc.).
 - Sequence diagrams of about 6+ steps are split into named phases with notes:
   - **Phase opening:** a `Note over` all participants at the start, giving the phase name and its preconditions (auth, permission scope, required input).
@@ -126,6 +126,7 @@ Self-checks before keeping a diagram:
   - **Response:** show a concrete JSON example with real field names from code (marked illustrative) so the shape is visible at a glance; do not describe nested fields in prose or by internal class/query names.
   - **Errors:** one bullet per error (`- \`status code\` — condition`), separate from `Params`.
   - **Notes** _(optional)_: 1–2 short bullets only for non-obvious behavior (sort order, computed field).
+  - **One data block per API:** declare each endpoint's full payload once, at its primary step. Elsewhere write the exact `METHOD /full/path` (or `METHOD /base + /suffix`) so the viewer links to it automatically — never duplicate or write stub `<details>` blocks.
   - `S1-2` is the data of step 2 of `S1`; `S1.2` is the diagram zooming into that step. Clicking step 2 of `S1` in the viewer shows this block next to the diagram.
 
 - Colors and theme: follow the dark-background rules in [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md). Never add `%%{init: ...}%%`, `themeCSS` or theme frontmatter.
@@ -155,7 +156,7 @@ Keep the analysis scoped to the question. A readable diagram that renders does n
 1. **Scope:** audience, question, acceptance criteria, destination (see above). Ask only for material information that is missing.
 2. **Read:** existing document structure and relevant flows; source code for gaps or contradictions.
 3. **Draft:** overview and parent mappings first, then details. Add detail sections only when they help navigation; no automatic archives or extra documents. Every time you write or change diagrams, run `mermaid-md-viewer check <file.md>` right away and fix each block it reports, then run it again, until it prints `N/N diagrams OK` and exits 0. It parses every block with the viewer's Mermaid version; a document is never handed over with a block that fails.
-4. **Verify:** confirm `mermaid-md-viewer check <file.md>` exits 0 (syntax is settled in Draft). Then open the file with [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md) for what parsing cannot show: select each new or changed block and look at its layout. Switching blocks takes a second or two to redraw, and `PanZoom error` / `SVGMatrix` messages in the console are viewer noise. Re-run the diagram-type self-checks on each diagram. Check that no node sits orphaned inside a subgraph and no edge crosses behind a node or clips its label (in a `flowchart LR`, adding `direction TB` inside a subgraph stacks its nodes vertically so outgoing edges leave cleanly). Click the step numbers that have data (highlighted) and check each opens its block. Also check the overview, the happy path and any materially changed layout for readability, and that relative links resolve. Fix concrete problems; re-check only what changed.
+4. **Verify:** confirm `mermaid-md-viewer check <file.md>` exits 0 (syntax is settled in Draft). Then open the file with [mermaid-markdown-link](../mermaid-markdown-link/SKILL.md) for what parsing cannot show: select each new or changed block and look at its layout. Switching blocks takes a second or two to redraw, and `PanZoom error` / `SVGMatrix` messages in the console are viewer noise. Re-run the diagram-type self-checks on each diagram. Check that no node sits orphaned inside a subgraph and no edge crosses behind a node or clips its label (in a `flowchart LR`, adding `direction TB` inside a subgraph stacks its nodes vertically so outgoing edges leave cleanly). Click the step numbers that have data (highlighted) and check each opens its block. Also check the overview, the happy path and any materially changed layout for readability. Fix concrete problems; re-check only what changed.
 5. **Deliver:** read back the saved file; leave the viewer open for the user; report the path, the viewer URL, what changed and which checks actually ran.
 
 Keep effort proportional: for a bounded rewrite with known sources, read only the files the diagrams depend on and verify each diagram once after its last change. If scope grows (new subsystems, conflicting sources), tell the user what and why before expanding.

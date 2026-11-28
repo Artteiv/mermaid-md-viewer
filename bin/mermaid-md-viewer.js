@@ -105,7 +105,7 @@ if (process.argv[2] === 'check') {
 }
 
 const args = parseArgs(process.argv.slice(2));
-if (!Number.isInteger(args.port) || args.port <= 0) {
+if (!Number.isInteger(args.port) || args.port <= 0 || args.port > 65535) {
   fail('Invalid --port value');
 }
 // Resolve against where the user typed the command.
@@ -209,8 +209,26 @@ const serveAsset = (url, response) => {
     .pipe(response);
 };
 
+let activePort = args.port;
+
+const isAllowedHost = (hostHeader) => {
+  if (!hostHeader) {
+    return false;
+  }
+  const host = hostHeader.toLowerCase();
+  return (
+    host === `mermaid.localhost:${activePort}` ||
+    host === `localhost:${activePort}` ||
+    host === `127.0.0.1:${activePort}`
+  );
+};
+
 const server = http.createServer((request, response) => {
   response.setHeader(SERVER_HEADER, '1');
+  if (!isAllowedHost(request.headers.host)) {
+    response.statusCode = 403;
+    return response.end('Forbidden host');
+  }
   const url = new URL(request.url ?? '/', 'http://localhost');
   if (url.pathname === ENDPOINT) {
     return serveMarkdown(url, response);
@@ -280,6 +298,9 @@ const listen = (port, triesLeft) => {
   });
   // The IPv4 loopback address rather than 'localhost': Node may resolve that name to
   // IPv6 only, while browsers send `*.localhost` names to 127.0.0.1.
-  server.listen(port, '127.0.0.1', () => announce(port));
+  server.listen(port, '127.0.0.1', () => {
+    activePort = port;
+    announce(port);
+  });
 };
 listen(args.port, MAX_PORT_TRIES);

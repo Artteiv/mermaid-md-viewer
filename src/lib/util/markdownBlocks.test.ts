@@ -98,4 +98,25 @@ describe('extractMermaidBlocks', () => {
   it('reads an unclosed block up to the end of the file', () => {
     expect(extractMermaidBlocks('```mermaid\npie\n  title x')[0].code).toBe('pie\n  title x');
   });
+
+  it('ignores headings inside <details> step data blocks', () => {
+    const markdown = [
+      '## S1 — Main',
+      '```mermaid',
+      'sequenceDiagram',
+      '  A->>B: hi',
+      '```',
+      '<details id="S1-1"><summary>S1 › 1 — GET /a</summary>',
+      '#### Params',
+      '#### Errors',
+      '</details>',
+      '```mermaid',
+      'pie',
+      '```'
+    ].join('\n');
+
+    const blocks = extractMermaidBlocks(markdown);
+    expect(blocks[1]).toMatchObject({ heading: 'S1 — Main', sid: 'S1' });
+    expect(blocks[1].sidInherited).toBeUndefined();
+  });
 });

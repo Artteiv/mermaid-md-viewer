@@ -180,6 +180,14 @@ describe('bindStepLinks', () => {
     edgeLabel?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     expect(onSelectKey).toHaveBeenLastCalledWith('S1-2');
 
+    // Click once more to select S1-1, then clear external selection to undefined:
+    // next click must start fresh at keys[0] (S1-1), NOT advance to S1-2 via stale lastSelectedKey.
+    edgeLabel?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).toHaveBeenLastCalledWith('S1-1');
+    selectedKey = undefined;
+    edgeLabel?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onSelectKey).toHaveBeenLastCalledWith('S1-1');
+
     // Cleanup removes injected badges and aborts old listeners (simulating Reload with removed details).
     cleanup();
     expect(svg.querySelectorAll('circle.step-seq-badge')).toHaveLength(0);

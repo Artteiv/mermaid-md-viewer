@@ -13,6 +13,8 @@ export interface MermaidBlock {
 export const FENCE = /^(\s*)(`{3,}|~{3,})\s*(\S*)/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 const SID = /^(S\d+(?:\.\d+)*)\b/;
+const DETAILS_OPEN_TAG = /^\s*<details(?:\s|>|$)/i;
+const DETAILS_CLOSE_TAG = /^\s*<\/details\s*>/i;
 
 export interface OpenFence {
   indent: number;
@@ -47,6 +49,7 @@ export const extractMermaidBlocks = (markdown: string): MermaidBlock[] => {
   const blocks: MermaidBlock[] = [];
   let heading: string | undefined;
   let open: OpenFence | undefined;
+  let detailsDepth = 0;
   // Headings above the current line, outermost first.
   let headings: { level: number; sid?: string }[] = [];
 
@@ -90,6 +93,21 @@ export const extractMermaidBlocks = (markdown: string): MermaidBlock[] => {
         lines: [],
         marker
       };
+      continue;
+    }
+
+    if (DETAILS_OPEN_TAG.test(text)) {
+      detailsDepth++;
+      if (DETAILS_CLOSE_TAG.test(text)) {
+        detailsDepth = Math.max(0, detailsDepth - 1);
+      }
+      continue;
+    }
+    if (DETAILS_CLOSE_TAG.test(text)) {
+      detailsDepth = Math.max(0, detailsDepth - 1);
+      continue;
+    }
+    if (detailsDepth > 0) {
       continue;
     }
 

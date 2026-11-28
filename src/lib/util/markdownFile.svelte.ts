@@ -78,20 +78,47 @@ export const selectStep = (key: string | undefined): void => {
   }
 };
 
-export const selectBlock = (index: number): void => {
+export const selectBlock = (index: number, preserveStepKey?: string): void => {
   selectedIndex = index;
-  selectedStepKey = undefined;
+  selectedStepKey = preserveStepKey;
   updateCode(blocks[index]?.code ?? '', { resetPanZoom: true, updateDiagram: true });
 };
 
+const resolveReloadedIndex = (
+  previous: MermaidBlock | undefined,
+  previousIndex: number,
+  nextBlocks: MermaidBlock[]
+): number => {
+  if (previous?.sid && !previous.sidInherited) {
+    const bySid = nextBlocks.findIndex((b) => b.sid === previous.sid && !b.sidInherited);
+    if (bySid !== -1) {
+      return bySid;
+    }
+  }
+  if (previous?.heading) {
+    const byHeading = nextBlocks.findIndex((b) => b.heading === previous.heading);
+    if (byHeading !== -1) {
+      return byHeading;
+    }
+  }
+  return previousIndex < nextBlocks.length ? previousIndex : 0;
+};
+
 const show = (fileName: string, markdown: string, keepSelection: boolean) => {
+  const previousBlock = keepSelection ? blocks[selectedIndex] : undefined;
+  const previousIndex = selectedIndex;
+  const previousStepKey = keepSelection ? selectedStepKey : undefined;
+
   name = fileName;
   text = markdown;
   blocks = extractMermaidBlocks(markdown);
   steps = extractStepDetails(markdown);
   apiStepIndex = buildApiStepIndex(steps);
   tree = buildBlockTree(blocks);
-  selectBlock(keepSelection && selectedIndex < blocks.length ? selectedIndex : 0);
+
+  const nextIndex = keepSelection ? resolveReloadedIndex(previousBlock, previousIndex, blocks) : 0;
+  const preservedStep = previousStepKey && previousStepKey in steps ? previousStepKey : undefined;
+  selectBlock(nextIndex, preservedStep);
 };
 
 const load = async (file: File, handle: FileHandle | undefined, keepSelection: boolean) => {

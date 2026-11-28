@@ -17,7 +17,7 @@ Give the user a working local viewer for a Markdown file with Mermaid blocks, so
 ## Start or reuse the viewer
 
 1. Check `mermaid-md-viewer` is on `PATH`. If it is not, point the user to the install steps in that repository's README; do not install it unasked.
-2. Run `mermaid-md-viewer /absolute/path/to/file.md --no-open` (or `mermaid-md-viewer --no-open` for no file). Run one command per file, in the background. If no server is listening it starts one and keeps it running; if one is already listening it only registers the file and exits. Do not kill a server you did not start.
+2. Run `mermaid-md-viewer /absolute/path/to/file.md --no-open` (or `mermaid-md-viewer --no-open` for no file). Run one command per file, in the background. If no server is listening it starts one and keeps it running; if one is already listening it prints the URL for that file and exits. Do not kill a server you did not start.
 3. Take the URL the command prints. The default port is 5180 but may differ if occupied; never guess it. File URLs look like `http://mermaid.localhost:<port>/edit?file=<encoded absolute path>`.
 4. Confirm the server responds before sharing: `curl -s http://127.0.0.1:<port>/__markdown-file` (on Windows call `curl.exe`, since `curl` in PowerShell is another command).
 

@@ -1,121 +1,74 @@
-[![Join our Discord!](https://img.shields.io/static/v1?message=join%20chat&color=9cf&logo=discord&label=discord)](https://discord.gg/sKeNQX4Wtj)
-[![Netlify Status](https://api.netlify.com/api/v1/badges/27fa023d-7c73-4a3f-9791-b3b657a47100/deploy-status)](https://app.netlify.com/sites/mermaidjs/deploys)
+# Mermaid Markdown Viewer
 
-# Mermaid Live Editor
+A read-only local viewer for the Mermaid diagrams in a Markdown file, plus two agent skills that use it.
 
-Edit, preview and share mermaid charts/diagrams.
+> Fork of [mermaid-js/mermaid-live-editor](https://github.com/mermaid-js/mermaid-live-editor) (MIT). The code editor, history, sharing, samples and AI features were removed; `/edit` now opens a Markdown file, lists every ` ```mermaid ` block and renders the one you select. `/view` and `/embed` work as upstream.
 
-## Features
+## What is in this repository
 
-- Edit and preview flowcharts, sequence diagrams, gantt diagrams in real time.
-- Save the result as a svg
-- Get a link to a viewer of the diagram so that you can share it with others.
-- Get a link to edit the diagram so that someone else can tweak it and send a new link back
-
-## Live demo
-
-You can try out a [live version](https://mermaid.live/).
-
-# Contributors are welcome!
-
-If you want to speed up the progress for mermaid-live-editor, join the Discord channel and contact knsv.
-
-## Docker
-
-### Run published image
-
-```bash
-docker run --platform linux/amd64 --publish 8000:8080 ghcr.io/mermaid-js/mermaid-live-editor
-```
-
-The published docker image is built using our default environment variables. You cannot override them when running the image. If you need to customize them, you will need to build the image yourself.
-
-### To configure renderer URL
-
-When building set the MERMAID_RENDERER_URL build argument to the rendering
-service.
-Example:
-Default is`https://mermaid.ink`.
-Set to empty string to disable PNG and SVG links under Actions
-
-### To configure Kroki Instance URL
-
-When building set the MERMAID_KROKI_RENDERER_URL build argument to your Kroki
-instance.
-Default is `https://kroki.io`
-Set to empty string to disable Kroki link under Actions
-
-### To configure Analytics
-
-When building set the MERMAID_ANALYTICS_URL build argument to your plausible instance, and MERMAID_DOMAIN to your domain.
-
-Default is empty, disabling analytics.
-
-### To enable Mermaid Chart links and promotion
-
-When building set the MERMAID_IS_ENABLED_MERMAID_CHART_LINKS build argument to `true`
-
-Default is empty, disabling button to save to Mermaid Chart and promotional banner.
-
-### To update the Security modal
-
-The modal shown on clicking the security link assumes analytics, renderer, Kroki
-and Mermaid chart are enabled. You can update it by modifying `Privacy.svelte`
-if you wish.
-
-### Development
-
-```bash
-docker compose up --build
-```
-
-Then open http://localhost:3000
-
-### Building and running images locally
-
-#### Build
-
-```bash
-docker build -t mermaid-js/mermaid-live-editor .
-```
-
-#### Run
-
-```bash
-docker run --detach --name mermaid-live-editor --publish 8080:8080 mermaid-js/mermaid-live-editor
-```
-
-Visit: <http://localhost:8080>
-
-#### Stop
-
-```bash
-docker stop mermaid-live-editor
-```
-
-## Setup
-
-Below link will help you making a copy of the repository in your local system.
-
-https://docs.github.com/en/get-started/quickstart/fork-a-repo
+| Part                           | Path                             | What it does                                                                                                                              |
+| ------------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `mermaid-md-viewer` command    | `bin/mermaid-md-viewer.js`       | Starts the viewer on `http://mermaid.localhost:5180` and opens a file in it. A second run reuses the running viewer.                      |
+| `mermaid-markdown-link` skill  | `skills/mermaid-markdown-link/`  | Lets an agent start the viewer and hand you a working link to a file.                                                                     |
+| `personal-design-review` skill | `skills/personal-design-review/` | Lets an agent explain or review a design as Markdown with Mermaid diagrams, then check them in the viewer. Needs `mermaid-markdown-link`. |
 
 ## Requirements
 
-- [Node.js](https://nodejs.org/en/) current LTS version
-- [pnpm](https://pnpm.io/) package manager. Install with `corepack enable pnpm`
+- Node.js **24.16 or newer**
+- pnpm (or Corepack, which ships with Node: `corepack enable`)
+- macOS or Linux (the install script is Bash)
+
+The viewer runs Vite's dev server from this checkout, so installing pulls the full development dependencies (about 900 MB in `node_modules`).
+
+## Install
+
+```bash
+git clone https://github.com/Artteiv/mermaid-md-viewer.git
+cd mermaid-md-viewer
+./install.sh
+```
+
+The script:
+
+1. checks the Node.js version and installs dependencies with `pnpm install --frozen-lockfile`;
+2. links `mermaid-md-viewer` into `~/.local/bin` (set `BIN_DIR` to change it);
+3. links each skill in `skills/` into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex and other agents). Set `SKILL_DIRS` to a space-separated list to change the targets. A skill folder that already exists and is not a link is left alone.
+
+Keep the clone where it is: the command and the skills are links into it. To update, run `git pull` and `./install.sh` again.
+
+## Use
+
+```bash
+mermaid-md-viewer docs/design.md      # start (or reuse) the viewer and open the file
+mermaid-md-viewer docs/design.md --no-open --port 5180
+```
+
+Pick a block in the left panel to render it. After editing the file, press **Reload**. A block with a syntax error shows the parser error under its code.
+
+With the skills installed, ask your agent things like "vẽ sơ đồ luồng đăng nhập" / "explain how checkout works with diagrams" and it will write the Markdown and open it in the viewer.
+
+The viewer only listens on `127.0.0.1` and only serves files given as absolute paths ending in `.md`, `.markdown` or `.mdx`.
+
+### Adapting the skills
+
+`personal-design-review` defaults to writing in Vietnamese and assumes diagrams are read on a dark background. Edit `skills/personal-design-review/SKILL.md` to change these defaults.
+
+## Uninstall
+
+```bash
+rm ~/.local/bin/mermaid-md-viewer
+rm ~/.claude/skills/mermaid-markdown-link ~/.claude/skills/personal-design-review
+rm ~/.agents/skills/mermaid-markdown-link ~/.agents/skills/personal-design-review
+```
 
 ## Development
 
-```sh
+```bash
 pnpm install
-pnpm dev -- --open
+pnpm test:unit   # vitest
+pnpm test:e2e    # playwright
 ```
 
-This app is created with Svelte Kit.
+## License
 
-## Release
-
-When a PR is created targeting master, it will be built and deployed by Netlify.
-The URL will be indicated in a Comment in the PR.
-
-Once the PR is merged, it will automatically be released.
+MIT, as upstream. See [LICENSE](LICENSE).

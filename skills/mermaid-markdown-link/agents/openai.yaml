@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mermaid Markdown Link"
+  short_description: "Start or reuse a local Mermaid viewer and share its URL"
+  default_prompt: "Use $mermaid-markdown-link to give me a working local Mermaid Markdown viewer URL."

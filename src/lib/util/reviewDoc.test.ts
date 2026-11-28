@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { extractMermaidBlocks } from './markdownBlocks';
-import { buildBlockTree, extractStepDetails, stepKey } from './reviewDoc';
+import {
+  buildApiStepIndex,
+  buildBlockTree,
+  extractApiSignatures,
+  extractStepDetails,
+  resolveApiStepKeys,
+  stepKey,
+  stepRefsForBlock
+} from './reviewDoc';
 
 const fence = (code: string) => ['```mermaid', code, '```'];
 
@@ -106,5 +114,110 @@ describe('extractStepDetails', () => {
 
   it('builds the step key', () => {
     expect(stepKey('S1.4', '3')).toBe('S1.4-3');
+  });
+});
+
+describe('stepRefsForBlock', () => {
+  it('merges step details and direct zoom diagrams sorted numerically', () => {
+    const markdown = [
+      '## S1 — Main',
+      ...fence('sequenceDiagram\n  autonumber\n  A->>B: x'),
+      '<details id="S1-11"><summary>S1 › 11 — Deep-link</summary>\nbody\n</details>',
+      '<details id="S1-2"><summary>S1 › 2 — GET /questions</summary>\nbody\n</details>',
+      '### S1.2 — Zoom step 2',
+      ...fence('flowchart TD\n  A-->B'),
+      '### S1.5 — Zoom only',
+      ...fence('flowchart TD\n  C-->D'),
+      '#### S1.5.1 — Deeper zoom (not direct child of S1)',
+      ...fence('flowchart TD\n  E-->F')
+    ].join('\n');
+
+    const blocks = extractMermaidBlocks(markdown);
+    const steps = extractStepDetails(markdown);
+    expect(stepRefsForBlock('S1', steps, blocks)).toEqual([
+      {
+        detail: steps['S1-2'],
+        key: 'S1-2',
+        label: 'GET /questions',
+        step: '2',
+        zoomIndex: 1,
+        zoomSid: 'S1.2'
+      },
+      {
+        detail: undefined,
+        key: 'S1-5',
+        label: 'Zoom only',
+        step: '5',
+        zoomIndex: 2,
+        zoomSid: 'S1.5'
+      },
+      {
+        detail: steps['S1-11'],
+        key: 'S1-11',
+        label: 'Deep-link',
+        step: '11',
+        zoomIndex: -1,
+        zoomSid: undefined
+      }
+    ]);
+  });
+
+  it('includes cross-diagram API references from block code without duplicates', () => {
+    const markdown = [
+      '## S0 — Container',
+      ...fence('flowchart LR\n  W2 -->|"GET /v1/admin/questions + /facets"| A1'),
+      '## S1 — List',
+      ...fence('sequenceDiagram\n  autonumber\n  A->>B: GET /v1/admin/questions'),
+      '<details id="S1-2"><summary>S1 › 2 — GET /v1/admin/questions</summary>\nbody\n</details>',
+      '<details id="S1-6"><summary>S1 › 6 — GET /v1/admin/questions/facets</summary>\nbody\n</details>'
+    ].join('\n');
+
+    const blocks = extractMermaidBlocks(markdown);
+    const steps = extractStepDetails(markdown);
+    expect(stepRefsForBlock('S0', steps, blocks, blocks[0].code)).toEqual([
+      {
+        detail: steps['S1-2'],
+        key: 'S1-2',
+        label: 'GET /v1/admin/questions',
+        step: 'API',
+        zoomIndex: -1,
+        zoomSid: undefined
+      },
+      {
+        detail: steps['S1-6'],
+        key: 'S1-6',
+        label: 'GET /v1/admin/questions/facets',
+        step: 'API',
+        zoomIndex: -1,
+        zoomSid: undefined
+      }
+    ]);
+  });
+});
+
+describe('API signature extraction and resolution', () => {
+  it('expands combined shorthand paths with and without overlapping segments', () => {
+    expect(extractApiSignatures('GET /v1/admin/questions + /facets')).toEqual([
+      'GET /v1/admin/questions',
+      'GET /v1/admin/questions/facets'
+    ]);
+    expect(extractApiSignatures('GET /v1/admin/questions/:id + /:id/usage')).toEqual([
+      'GET /v1/admin/questions/:id',
+      'GET /v1/admin/questions/:id/usage'
+    ]);
+  });
+
+  it('indexes step details by API signature and resolves keys from edge text', () => {
+    const steps = extractStepDetails(
+      [
+        '<details id="S2-3"><summary>S2 › 3 — GET /v1/admin/questions/:id</summary>\na\n</details>',
+        '<details id="S2-5"><summary>S2 › 5 — GET /v1/admin/questions/:id/usage</summary>\nb\n</details>'
+      ].join('\n')
+    );
+    const index = buildApiStepIndex(steps);
+    expect(resolveApiStepKeys('GET /v1/admin/questions/:id + /:id/usage', index)).toEqual([
+      'S2-3',
+      'S2-5'
+    ]);
   });
 });

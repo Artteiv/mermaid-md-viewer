@@ -37,6 +37,7 @@ export const denormalizeViewportPan = (
 });
 
 export class PanZoomState {
+  private diagramView?: SVGElement;
   private pan?: Point;
   private zoom?: number;
   private pzoom: PanZoom | undefined;
@@ -58,6 +59,7 @@ export class PanZoomState {
 
   public updateElement(diagramView: SVGElement, { pan, zoom }: Pick<State, 'pan' | 'zoom'>) {
     this.pzoom?.destroy();
+    this.diagramView = diagramView;
     this.syncedViewport = undefined;
     let hammer: HammerManager | undefined;
     this.pzoom = panzoom(diagramView, {
@@ -220,6 +222,34 @@ export class PanZoomState {
   public zoomOut() {
     this.syncedViewport = undefined;
     this.pzoom?.zoomOut();
+  }
+
+  public focusElement(element: Element) {
+    if (!this.pzoom || !this.diagramView) {
+      return;
+    }
+    const svgRect = this.diagramView.getBoundingClientRect();
+    const elRect = element.getBoundingClientRect();
+    if (
+      svgRect.width === 0 ||
+      svgRect.height === 0 ||
+      (elRect.width === 0 && elRect.height === 0)
+    ) {
+      return;
+    }
+    const viewCenter = { x: svgRect.width / 2, y: svgRect.height / 2 };
+    const elCenter = {
+      x: elRect.left - svgRect.left + elRect.width / 2,
+      y: elRect.top - svgRect.top + elRect.height / 2
+    };
+    this.syncedViewport = undefined;
+    this.pzoom.panBy({ x: viewCenter.x - elCenter.x, y: viewCenter.y - elCenter.y });
+    const currentZoom = this.pzoom.getZoom();
+    const targetZoom = Math.min(2.2, Math.max(currentZoom, 1.35));
+    if (targetZoom > currentZoom) {
+      this.pzoom.zoomAtPoint(targetZoom, viewCenter);
+    }
+    this.isDirty = true;
   }
 
   public reset() {

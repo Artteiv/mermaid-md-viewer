@@ -119,22 +119,71 @@ body {
   @apply border border-red-500;
 }
 
-/* Clickable step numbers in a rendered diagram (markdown viewer). */
+/* Clickable step references in a rendered diagram (markdown viewer). */
 #container .step-link {
   cursor: pointer;
 }
 #container .step-link:hover {
-  filter: brightness(1.5);
+  filter: brightness(1.3);
 }
-#container text.step-has-data {
-  fill: #ffb74d !important;
+#container circle.step-seq-badge {
+  fill: rgba(245, 158, 11, 0.28);
+  stroke: #f59e0b;
+  stroke-width: 2px;
+}
+#container circle.step-seq-badge:hover,
+#container circle.step-seq-badge.step-selected {
+  fill: rgba(245, 158, 11, 0.45);
+  stroke: #fde68a;
+  stroke-width: 2.5px;
+}
+#container text.sequenceNumber.step-has-data {
+  fill: #fffbeb !important;
   font-weight: 700;
 }
-#container g.step-has-data > :is(rect, polygon, circle, path):first-child {
-  stroke: #ffb74d !important;
-  stroke-width: 2px !important;
+#container text.step-message-link {
+  fill: #fde68a !important;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
 }
-#container .step-selected {
-  outline: 3px solid #ffb74d;
+#container text.step-message-link:hover,
+#container text.step-message-link.step-selected {
+  fill: #fbbf24 !important;
+  text-decoration-style: solid;
+}
+#container g.step-node-badge rect {
+  fill: #f59e0b;
+  stroke: #0f172a;
+  stroke-width: 1.5px;
+}
+#container g.step-node-badge text {
+  fill: #0f172a !important;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+#container g.node.step-selected > :is(rect, polygon, circle, path):first-child {
+  stroke: #fde68a !important;
+  stroke-width: 3px !important;
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.7));
+}
+#container g.edgeLabel.step-edge-link {
+  pointer-events: all;
+}
+#container g.edgeLabel.step-edge-link .edgeLabel,
+#container g.edgeLabel.step-edge-link p,
+#container g.edgeLabel.step-edge-link span {
+  color: #fde68a !important;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+#container g.edgeLabel.step-edge-link:hover .edgeLabel,
+#container g.edgeLabel.step-edge-link.step-selected .edgeLabel {
+  color: #fbbf24 !important;
+  text-decoration-style: solid;
+  outline: 1.5px solid #f59e0b;
   outline-offset: 2px;
+  border-radius: 3px;
 }

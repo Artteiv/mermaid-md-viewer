@@ -1,5 +1,11 @@
 import { extractMermaidBlocks, type MermaidBlock } from './markdownBlocks';
-import { buildBlockTree, extractStepDetails, type StepDetail, type TreeNode } from './reviewDoc';
+import {
+  buildApiStepIndex,
+  buildBlockTree,
+  extractStepDetails,
+  type StepDetail,
+  type TreeNode
+} from './reviewDoc';
 import { updateCode } from './state.svelte';
 
 // Minimal typings for the File System Access API (Chromium only). A handle
@@ -18,6 +24,7 @@ let blocks = $state.raw<MermaidBlock[]>([]);
 let selectedIndex = $state(0);
 let text = $state('');
 let steps = $state.raw<Record<string, StepDetail>>({});
+let apiStepIndex = $state.raw<Record<string, string>>({});
 let tree = $state.raw<TreeNode[]>([]);
 let selectedStepKey = $state<string>();
 export type PanelTab = 'code' | 'doc' | 'step';
@@ -26,6 +33,9 @@ let panelTab = $state<PanelTab>('step');
 let source: { file: File; handle?: FileHandle } | { servedPath: string } | undefined;
 
 export const markdownFile = {
+  get apiStepIndex(): Record<string, string> {
+    return apiStepIndex;
+  },
   get blocks(): MermaidBlock[] {
     return blocks;
   },
@@ -79,6 +89,7 @@ const show = (fileName: string, markdown: string, keepSelection: boolean) => {
   text = markdown;
   blocks = extractMermaidBlocks(markdown);
   steps = extractStepDetails(markdown);
+  apiStepIndex = buildApiStepIndex(steps);
   tree = buildBlockTree(blocks);
   selectBlock(keepSelection && selectedIndex < blocks.length ? selectedIndex : 0);
 };

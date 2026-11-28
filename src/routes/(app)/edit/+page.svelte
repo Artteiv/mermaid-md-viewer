@@ -2,7 +2,6 @@
   import DiagramContextMenu from '#lib/components/DiagramContextMenu.svelte';
   import ExportToolbar from '#lib/components/ExportToolbar.svelte';
   import MarkdownFilePanel from '#lib/components/MarkdownFilePanel.svelte';
-  import Navbar from '#lib/components/Navbar.svelte';
   import PanZoomToolbar from '#lib/components/PanZoomToolbar.svelte';
   import SyncRoughToolbar from '#lib/components/SyncRoughToolbar.svelte';
   import * as Resizable from '#lib/components/ui/resizable/index.js';
@@ -15,8 +14,13 @@
     markdownFile,
     selectStep
   } from '#lib/util/markdownFile.svelte.js';
-  import { blockIndexBySid, stepKey } from '#lib/util/reviewDoc.js';
-  import { bindStepLinks } from '#lib/util/stepLinks.js';
+  import { blockIndexBySid, resolveApiStepKeys, stepKey } from '#lib/util/reviewDoc.js';
+  import {
+    bindStepLinks,
+    findStepElementInSvg,
+    highlightStepInSvg,
+    type StepRefKind
+  } from '#lib/util/stepLinks.js';
   import { applyMigrations } from '#lib/util/migrations.svelte.js';
   import { notify } from '#lib/util/notify.js';
   import { PanZoomState } from '#lib/util/panZoom.js';
@@ -46,18 +50,54 @@
     }
   });
 
-  const onRender = (svg: SVGSVGElement) => {
-    const sid = markdownFile.selectedBlock?.sid;
-    if (!sid || markdownFile.selectedBlock?.sidInherited) {
+  let renderedSvg: SVGSVGElement | undefined = $state.raw();
+
+  $effect(() => {
+    if (!renderedSvg) {
       return;
     }
-    bindStepLinks(
-      svg,
-      (step) =>
-        stepKey(sid, step) in markdownFile.steps ||
-        blockIndexBySid(markdownFile.blocks, `${sid}.${step}`) !== -1,
-      (step) => selectStep(stepKey(sid, step))
-    );
+    highlightStepInSvg(renderedSvg, markdownFile.selectedStepKey);
+  });
+
+  const onRender = (svg: SVGSVGElement) => {
+    renderedSvg = svg;
+    const block = markdownFile.selectedBlock;
+    const sid = block && !block.sidInherited ? block.sid : undefined;
+    const getStepRef = (step: string): { key: string; kind: StepRefKind } => {
+      if (!sid) {
+        return { key: '', kind: 'none' };
+      }
+      const key = stepKey(sid, step);
+      const hasDetail = key in markdownFile.steps;
+      const hasZoom = blockIndexBySid(markdownFile.blocks, `${sid}.${step}`) !== -1;
+      if (hasDetail && hasZoom) {
+        return { key, kind: 'both' };
+      }
+      if (hasDetail) {
+        return { key, kind: 'data' };
+      }
+      if (hasZoom) {
+        return { key, kind: 'zoom' };
+      }
+      return { key, kind: 'none' };
+    };
+    bindStepLinks(svg, {
+      getStepRef,
+      onFocusElement: (element) => panZoomState.focusElement(element),
+      onSelectKey: (key) => selectStep(key),
+      resolveTextKeys: (text) => resolveApiStepKeys(text, markdownFile.apiStepIndex)
+    });
+    highlightStepInSvg(svg, markdownFile.selectedStepKey);
+  };
+
+  const onFocusStep = (key: string) => {
+    if (!renderedSvg) {
+      return;
+    }
+    const element = findStepElementInSvg(renderedSvg, key);
+    if (element) {
+      panZoomState.focusElement(element);
+    }
   };
 
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
@@ -89,13 +129,11 @@
   ondragover={onDragOver}
   ondragleave={() => (isDraggingFile = false)}
   ondrop={onDrop}>
-  {#snippet mobileToggle()}
-    <div class="flex items-center gap-2">
+  {#if isMobile}
+    <div class="flex items-center justify-center gap-2 py-2">
       File <Switch id="viewMode" class="data-[state=checked]:bg-accent" bind:checked={isViewMode} /> View
     </div>
-  {/snippet}
-
-  <Navbar hidePromotion mobileToggle={isMobile ? mobileToggle : undefined} />
+  {/if}
 
   <div class="relative flex flex-1 flex-col overflow-hidden" bind:clientWidth={width}>
     <div
@@ -106,16 +144,17 @@
       <Resizable.PaneGroup
         direction="horizontal"
         autoSaveId="markdownViewer"
-        class="gap-4 p-2 pt-0 sm:gap-0 sm:p-6 sm:pt-0">
+        class="gap-4 p-2 sm:gap-0 sm:p-3">
         <Resizable.Pane bind:this={filePane} defaultSize={30} minSize={15}>
           <div class="flex h-full flex-col gap-4 sm:gap-6">
-            <MarkdownFilePanel />
+            <MarkdownFilePanel {onFocusStep} />
           </div>
         </Resizable.Pane>
         <Resizable.Handle class="mr-1 hidden opacity-0 sm:block" />
         <Resizable.Pane minSize={15} class="relative flex h-full flex-1 flex-col overflow-hidden">
           <DiagramContextMenu {panZoomState}>
             <View
+              expectedCode={markdownFile.selectedBlock?.code}
               {panZoomState}
               shouldShowGrid={validatedState.current.grid}
               updatePanZoomState={false}

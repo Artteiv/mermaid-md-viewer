@@ -12,6 +12,7 @@
   import { onMount } from 'svelte';
 
   let {
+    expectedCode,
     isLivePreview = false,
     normalizedViewport,
     onRender,
@@ -19,6 +20,8 @@
     shouldShowGrid = true,
     updatePanZoomState = true
   }: {
+    /** Latest diagram code requested by the host, used to show loading before parse finishes. */
+    expectedCode?: string;
     isLivePreview?: boolean;
     normalizedViewport?: NormalizedViewport;
     /** Called with each newly rendered diagram. */
@@ -33,9 +36,14 @@
   let rough: boolean;
   let view: HTMLDivElement | undefined = $state();
   let error = $state(false);
+  let isRendering = $state(false);
+  let renderedCode = $state('');
   let panZoom = true;
   let manualUpdate = true;
   let waitForFontAwesomeToLoad: FontAwesome['waitForFontAwesomeToLoad'] | undefined = $state();
+  const isLoading = $derived(
+    isRendering || (Boolean(expectedCode?.trim()) && !error && expectedCode !== renderedCode)
+  );
 
   // Set up panZoom state observer to update the store when pan/zoom changes
   const setupPanZoomObserver = () => {
@@ -73,6 +81,7 @@
       // eslint-disable-next-line svelte/no-dom-manipulating -- the container only ever holds the rendered diagram, which Svelte does not manage
       container?.replaceChildren();
       code = '';
+      renderedCode = '';
       error = false;
       return;
     }
@@ -92,6 +101,7 @@
           rough === state.rough &&
           panZoom === state.panZoom
         ) {
+          renderedCode = code;
           if (livePreview && liveViewport) {
             panZoomState.restoreNormalizedViewport(liveViewport);
           }
@@ -106,6 +116,7 @@
         config = state.mermaid;
         rough = state.rough;
         panZoom = state.panZoom ?? true;
+        isRendering = true;
 
         if (mayContainFontAwesome(code)) {
           await waitForFontAwesomeToLoad?.();
@@ -129,6 +140,7 @@
         if (view?.parentElement && scroll) {
           view.parentElement.scrollTop = scroll;
         }
+        renderedCode = code;
         error = false;
       } else if (manualUpdate) {
         manualUpdate = false;
@@ -136,6 +148,8 @@
     } catch (error_) {
       console.error('view fail', error_);
       error = true;
+    } finally {
+      isRendering = false;
     }
     const renderTime = Date.now() - startTime;
     saveStatistics({ code, diagramType, isRough: state.rough, renderTime });
@@ -168,8 +182,29 @@
 <div
   id="view"
   bind:this={view}
-  class={['h-full w-full', shouldShowGrid && `grid-bg-${mode.current}`, error && 'opacity-50']}>
-  <div id="container" bind:this={container} class="h-full overflow-auto"></div>
+  class={['relative h-full w-full', shouldShowGrid && `grid-bg-${mode.current}`]}>
+  <div
+    id="container"
+    bind:this={container}
+    class={[
+      'h-full overflow-auto transition-opacity duration-150',
+      (error || isLoading) && 'opacity-40'
+    ]}>
+  </div>
+  {#if isLoading}
+    <div
+      class="pointer-events-none absolute inset-0 flex items-center justify-center"
+      role="status"
+      aria-live="polite">
+      <div
+        class="flex items-center gap-2.5 rounded-full border border-border/80 bg-background/90 px-4 py-2 text-xs font-medium text-foreground shadow-lg backdrop-blur-sm">
+        <span
+          class="size-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent">
+        </span>
+        <span>Rendering diagram…</span>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>

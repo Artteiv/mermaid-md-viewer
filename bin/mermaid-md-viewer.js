@@ -31,7 +31,8 @@ const fail = (message) => {
 const installSkills = () => {
   const home = os.homedir();
   // Claude Code reads ~/.claude/skills; Codex and other agents read ~/.agents/skills.
-  const targets = process.env.SKILL_DIRS?.split(' ').filter(Boolean) ?? [
+  // SKILL_DIRS is a list like PATH: ':'-separated, ';' on Windows.
+  const targets = process.env.SKILL_DIRS?.split(path.delimiter).filter(Boolean) ?? [
     path.join(home, '.claude/skills'),
     path.join(home, '.agents/skills')
   ];
@@ -49,7 +50,8 @@ const installSkills = () => {
       if (existing) {
         fs.unlinkSync(target);
       }
-      fs.symlinkSync(path.join(skillsDir, name), target, 'dir');
+      // A junction on Windows, which needs no admin rights; a plain symlink elsewhere.
+      fs.symlinkSync(path.join(skillsDir, name), target, 'junction');
       console.log(`   linked ${name}`);
     }
   }
@@ -211,7 +213,8 @@ const openInBrowser = (url) => {
     process.platform === 'darwin'
       ? ['open', url]
       : process.platform === 'win32'
-        ? ['cmd', '/c', 'start', '', url]
+        ? // Not `cmd /c start`: cmd would expand the `%` escapes in the URL.
+          ['rundll32', 'url.dll,FileProtocolHandler', url]
         : ['xdg-open', url];
   spawn(command, commandArgs, { detached: true, stdio: 'ignore' }).unref();
 };

@@ -17,11 +17,11 @@ A read-only local viewer for the Mermaid diagrams in a Markdown file, plus two a
 Needs Node.js 20 or newer. The package is about 3 MB and has no dependencies.
 
 ```bash
-npm install -g https://github.com/Artteiv/mermaid-md-viewer/releases/download/v1.0.0/mermaid-md-viewer-1.0.0.tgz
+npm install -g https://github.com/Artteiv/mermaid-md-viewer/releases/download/v1.0.1/mermaid-md-viewer-1.0.1.tgz
 mermaid-md-viewer install-skills
 ```
 
-`install-skills` links each skill into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex and other agents). Set `SKILL_DIRS` to a space-separated list to change the targets. A skill folder that already exists and is not a link is left alone.
+`install-skills` links each skill into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex and other agents). Set `SKILL_DIRS` to change the targets, separated like `PATH` (`:`, or `;` on Windows). A skill folder that already exists and is not a link is left alone.
 
 To update, install the newer release the same way and run `mermaid-md-viewer install-skills` again. The latest version is on the [releases page](https://github.com/Artteiv/mermaid-md-viewer/releases).
 

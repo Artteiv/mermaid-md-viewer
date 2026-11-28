@@ -48,6 +48,7 @@ describe('migrations', () => {
     // clearDefaultThemeConfig: a config that only pinned "theme": "default" is emptied.
     const codeStore = JSON.parse(window.localStorage.getItem('codeStore') ?? '{}') as State;
     expect(codeStore.mermaid).toBe('{}');
-    expect(codeStore.code).toContain('Christmas');
+    // The diagram code comes from the opened markdown file and is never stored.
+    expect(codeStore.code).toBe('');
   });
 });

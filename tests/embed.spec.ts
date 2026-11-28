@@ -2,7 +2,6 @@ import { defaultState, TID } from '#lib/constants.ts';
 import type { State } from '#lib/types.js';
 import { serializeState } from '#lib/util/serde.ts';
 import { expect, test as base, type Page } from '@playwright/test';
-import { test as editorTest } from './test';
 
 const embedHash = (state: Partial<State>): string => serializeState({ ...defaultState, ...state });
 
@@ -94,29 +93,5 @@ base.describe('Embed page', () => {
       `/embed?theme=forest#code:${encodeURIComponent('graph TD\n  A[HashCode]-->B')}`
     );
     await expect(page.locator('#embed-view')).toContainText('HashCode');
-  });
-});
-
-editorTest.describe('Share dialog embed section', () => {
-  editorTest('should only offer the live editor link and the embed', async ({ editPage, page }) => {
-    void editPage;
-    await page.getByRole('button', { name: 'Share' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Mermaid Live Editor' })).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'Embed' })).toBeVisible();
-    // The Mermaid Chart Playground is retired and must not be offered any more.
-    await expect(dialog).not.toContainText('Playground');
-  });
-
-  editorTest('should offer iframe and web component snippets', async ({ editPage, page }) => {
-    void editPage;
-    await page.getByRole('button', { name: 'Share' }).click();
-    const snippet = page.getByTestId(TID.embedSnippet);
-    await expect(snippet).toBeVisible();
-    await expect(snippet).toHaveValue(/\/embed\?.*#pako:/);
-    await expect(snippet).toHaveValue(/<iframe/);
-    await expect(snippet).toHaveValue(/sandbox="allow-scripts allow-same-origin/);
-    await page.getByRole('radio', { name: 'Web component' }).click();
-    await expect(snippet).toHaveValue(/<mermaid-embed/);
   });
 });

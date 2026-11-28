@@ -21,7 +21,7 @@
 
   interface Props {
     mobileToggle?: Snippet;
-    children: Snippet;
+    children?: Snippet;
     hidePromotion?: boolean;
   }
 
@@ -111,15 +111,17 @@
       {#if !mobileToggle}
         Mermaid
       {/if}
-      Live Editor
+      Markdown Viewer
     </a>
   </div>
   <div
     id="menu"
     class="hidden flex-nowrap items-center justify-between gap-3 overflow-hidden md:flex">
     <DropdownNavMenu icon={GithubIcon} links={githubLinks} />
-    <Separator orientation="vertical" />
-    {@render children()}
+    {#if children}
+      <Separator orientation="vertical" />
+      {@render children()}
+    {/if}
   </div>
   {@render mobileToggle?.()}
 </nav>

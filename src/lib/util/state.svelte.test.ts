@@ -59,9 +59,10 @@ describe('update functions called from effects', () => {
 });
 
 describe('update functions persist input state', () => {
-  it('updateCode writes the new code to localStorage', () => {
+  it('updateCode keeps the code of the opened file out of localStorage', () => {
     updateCode('graph TD\n persisted-by-test');
-    expect(readStoredState().code).toBe('graph TD\n persisted-by-test');
+    expect(inputState.code).toBe('graph TD\n persisted-by-test');
+    expect(readStoredState().code).toBe('');
   });
 
   it('updateCodeStore merges partial state and persists it', () => {
@@ -76,7 +77,7 @@ describe('update functions persist input state', () => {
     replaceInputState({ ...defaultState });
     expect(inputState.pan).toBeUndefined();
     expect(readStoredState().pan).toBeUndefined();
-    expect(readStoredState().code).toBe(defaultState.code);
+    expect(inputState.code).toBe(defaultState.code);
   });
 
   it('verifyState forces panZoom back on', () => {

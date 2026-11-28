@@ -3,6 +3,9 @@
   "version": "2.0.67",
   "type": "module",
   "license": "MIT",
+  "bin": {
+    "mermaid-md-viewer": "bin/mermaid-md-viewer.js"
+  },
   "scripts": {
     "dev": "pnpm build:embed && vite dev",
     "dev:force": "MERMAID_LOCAL=true pnpm dev --force",
@@ -134,7 +137,14 @@
     ],
     "ignoredBuiltDependencies": [
       "vue-demi"
-    ]
+    ],
+    "supportedArchitectures": {
+      "cpu": [
+        "current",
+        "arm64",
+        "x64"
+      ]
+    }
   },
   "imports": {
     "#lib/*": "./src/lib/*"

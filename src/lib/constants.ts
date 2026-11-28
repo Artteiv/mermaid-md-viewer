@@ -1,8 +1,6 @@
 import type { State } from './types';
 
 export const TID = {
-  aiHelpText: 'ai-help-text',
-  aiRepairButton: 'ai-repair-button',
   contextMenuCopyCode: 'context-menu-copy-code',
   contextMenuCopyImage: 'context-menu-copy-image',
   contextMenuCopyLink: 'context-menu-copy-link',
@@ -12,7 +10,6 @@ export const TID = {
   contextMenuResetView: 'context-menu-reset-view',
   copyMarkdown: 'copy-markdown',
   diagramContextMenuTrigger: 'diagram-context-menu-trigger',
-  diagramDocumentationButton: 'diagram-documentation-button',
   downloadPNG: 'download-PNG',
   downloadSVG: 'download-SVG',
   embedEditLink: 'embed-edit-link',
@@ -26,6 +23,12 @@ export const TID = {
   embedToolbar: 'embed-toolbar',
   errorContainer: 'error-container',
   livePreviewButton: 'live-preview-button',
+  markdownBlockCode: 'markdown-block-code',
+  markdownBlockItem: 'markdown-block-item',
+  markdownFileInput: 'markdown-file-input',
+  markdownNoBlocks: 'markdown-no-blocks',
+  markdownOpenButton: 'markdown-open-button',
+  markdownReloadButton: 'markdown-reload-button',
   themeToggleButton: 'theme-toggle-button'
 } as const;
 

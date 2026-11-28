@@ -25,7 +25,9 @@ const shouldPersistInputState = (): boolean =>
 
 // The single mutable input state; only update() below may write to it.
 // The fallback is cloned so mutations never write through to defaultState.
-const input = $state<State>(readJSON(CODE_STORE_KEY, { ...defaultState }));
+// The diagram code always comes from the opened markdown file, so it is never
+// restored from (or saved to) localStorage; only the view options are.
+const input = $state<State>({ ...readJSON(CODE_STORE_KEY, { ...defaultState }), code: '' });
 
 // inputState is shared externally when exporting via URL, History, etc.
 // It is reactive for reads; the read-only type keeps writes inside this
@@ -54,8 +56,11 @@ const processState = async (state: State) => {
   // No changes should be done to fields part of `state`.
   try {
     processed.serialized = serializeState(state);
-    const { diagramType } = await parse(state.code);
-    processed.diagramType = diagramType;
+    // Empty code means no block is selected; there is nothing to validate.
+    if (state.code.trim()) {
+      const { diagramType } = await parse(state.code);
+      processed.diagramType = diagramType;
+    }
     JSON.parse(state.mermaid);
   } catch (error) {
     processed.error = error as Error;
@@ -111,7 +116,7 @@ const persistAndProcess = (): void => {
   const snapshot = $state.snapshot(input) as State;
   const version = ++processingVersion;
   if (shouldPersistInputState()) {
-    writeJSON(CODE_STORE_KEY, snapshot);
+    writeJSON(CODE_STORE_KEY, { ...snapshot, code: '' });
   }
   void processState(snapshot).then((processed) => {
     if (version !== processingVersion) {

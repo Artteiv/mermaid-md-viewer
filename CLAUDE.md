@@ -21,7 +21,7 @@ Gotchas:
 
 ## Architecture
 
-SvelteKit 2 + Svelte 5 (runes) SPA using `@sveltejs/adapter-static`. **`docs/` is build output** (GitHub Pages convention) — never edit it. Routes: `/` (redirects), `/edit` (main editor), `/view` (read-only viewer).
+SvelteKit 2 + Svelte 5 (runes) SPA using `@sveltejs/adapter-static`. **`docs/` is build output** (GitHub Pages convention) — never edit it. Routes: `/` (redirects), `/edit` (markdown file viewer), `/view` (read-only viewer).
 
 ### State flow (the core of the app)
 
@@ -41,9 +41,9 @@ SvelteKit 2 + Svelte 5 (runes) SPA using `@sveltejs/adapter-static`. **`docs/` i
 
 `src/lib/util/mermaid.ts` wraps mermaid and registers the tidy-tree layout engine plus ZenUML at module load (ELK is bundled with mermaid 12). `View.svelte` renders the diagram; `panZoom.ts` wraps svg-pan-zoom; "rough" hand-drawn mode uses svg2roughjs. Sample diagrams come from `@mermaid-js/examples`.
 
-### Editors
+### Markdown viewer (this fork)
 
-Two editor implementations behind `Editor.svelte`: Monaco for desktop (`DesktopEditor.svelte`; custom mermaid language, completions, and error markers in `monacoExtra.ts`) and CodeMirror for mobile (`MobileEditor.svelte`). Both edit either the diagram code or the mermaid config JSON depending on `editorMode`.
+The app is a read-only viewer: `/edit` no longer has a code editor. The user opens a local markdown file (`MarkdownFilePanel.svelte`: file picker, drag-and-drop, Reload), `extractMermaidBlocks` (`src/lib/util/markdownBlocks.ts`) finds every ` ```mermaid ` fenced block, and `markdownFile.svelte.ts` holds the file's blocks and the selected one. Selecting a block calls `updateCode`, so rendering still goes through the state flow above. The diagram code is never written to localStorage or the URL hash on `/edit`; only view options (rough, grid, config) persist. Monaco/CodeMirror editors, History UI, Share, sample diagrams and the AI buttons were removed; `/view` and `/embed` are unchanged.
 
 ### Security
 

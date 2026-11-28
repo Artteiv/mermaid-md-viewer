@@ -65,6 +65,14 @@
     livePreview: boolean
   ) => {
     const startTime = Date.now();
+    if (!state.code.trim()) {
+      // No block is selected (no file opened yet, or the file has none).
+      // eslint-disable-next-line svelte/no-dom-manipulating -- the container only ever holds the rendered diagram, which Svelte does not manage
+      container?.replaceChildren();
+      code = '';
+      error = false;
+      return;
+    }
     if (state.error !== undefined) {
       error = true;
       return;

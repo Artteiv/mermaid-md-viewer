@@ -6,21 +6,28 @@ A read-only local viewer for the Mermaid diagrams in a Markdown file, plus two a
 
 ## What is in this repository
 
-| Part                           | Path                             | What it does                                                                                                                              |
-| ------------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `mermaid-md-viewer` command    | `bin/mermaid-md-viewer.js`       | Starts the viewer on `http://mermaid.localhost:5180` and opens a file in it. A second run reuses the running viewer.                      |
-| `mermaid-markdown-link` skill  | `skills/mermaid-markdown-link/`  | Lets an agent start the viewer and hand you a working link to a file.                                                                     |
-| `personal-design-review` skill | `skills/personal-design-review/` | Lets an agent explain or review a design as Markdown with Mermaid diagrams, then check them in the viewer. Needs `mermaid-markdown-link`. |
+| Part                           | Path                             | What it does                                                                                                                                                     |
+| ------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mermaid-md-viewer` command    | `bin/mermaid-md-viewer.js`       | Serves the prebuilt viewer on `http://mermaid.localhost:5180` and opens a file in it. A second run reuses the running viewer. Uses only Node's standard library. |
+| `mermaid-markdown-link` skill  | `skills/mermaid-markdown-link/`  | Lets an agent start the viewer and hand you a working link to a file.                                                                                            |
+| `personal-design-review` skill | `skills/personal-design-review/` | Lets an agent explain or review a design as Markdown with Mermaid diagrams, then check them in the viewer. Needs `mermaid-markdown-link`.                        |
 
-## Requirements
+## Install (light, recommended)
 
-- Node.js **24.16 or newer**
-- pnpm (or Corepack, which ships with Node: `corepack enable`)
-- macOS or Linux (the install script is Bash)
+Needs Node.js 20 or newer. The package is about 3 MB and has no dependencies.
 
-The viewer runs Vite's dev server from this checkout, so installing pulls the full development dependencies (about 900 MB in `node_modules`).
+```bash
+npm install -g https://github.com/Artteiv/mermaid-md-viewer/releases/download/v1.0.0/mermaid-md-viewer-1.0.0.tgz
+mermaid-md-viewer install-skills
+```
 
-## Install
+`install-skills` links each skill into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex and other agents). Set `SKILL_DIRS` to a space-separated list to change the targets. A skill folder that already exists and is not a link is left alone.
+
+To update, install the newer release the same way and run `mermaid-md-viewer install-skills` again. The latest version is on the [releases page](https://github.com/Artteiv/mermaid-md-viewer/releases).
+
+## Install from source
+
+Needs Node.js 24.16 or newer and pnpm (or Corepack: `corepack enable`). Building pulls the full development dependencies (about 900 MB in `node_modules`). Use this to change the viewer or the skills.
 
 ```bash
 git clone https://github.com/Artteiv/mermaid-md-viewer.git
@@ -28,13 +35,7 @@ cd mermaid-md-viewer
 ./install.sh
 ```
 
-The script:
-
-1. checks the Node.js version and installs dependencies with `pnpm install --frozen-lockfile`;
-2. links `mermaid-md-viewer` into `~/.local/bin` (set `BIN_DIR` to change it);
-3. links each skill in `skills/` into `~/.claude/skills` (Claude Code) and `~/.agents/skills` (Codex and other agents). Set `SKILL_DIRS` to a space-separated list to change the targets. A skill folder that already exists and is not a link is left alone.
-
-Keep the clone where it is: the command and the skills are links into it. To update, run `git pull` and `./install.sh` again.
+The script installs dependencies, builds the viewer into `docs/`, links `mermaid-md-viewer` into `~/.local/bin` (set `BIN_DIR` to change it) and runs `install-skills`. The command and the skills are links into the clone, so keep it where it is; after `git pull`, run `./install.sh` again.
 
 ## Use
 
@@ -51,23 +52,34 @@ The viewer only listens on `127.0.0.1` and only serves files given as absolute p
 
 ### Adapting the skills
 
-`personal-design-review` defaults to writing in Vietnamese and assumes diagrams are read on a dark background. Edit `skills/personal-design-review/SKILL.md` to change these defaults.
+`personal-design-review` defaults to writing in Vietnamese and assumes diagrams are read on a dark background. Edit its `SKILL.md` to change these defaults. With the light install, the skills live in npm's global folder and are replaced on update, so copy a skill you want to change into your skills folder (replacing the link) instead of editing it in place.
 
 ## Uninstall
 
 ```bash
-rm ~/.local/bin/mermaid-md-viewer
 rm ~/.claude/skills/mermaid-markdown-link ~/.claude/skills/personal-design-review
 rm ~/.agents/skills/mermaid-markdown-link ~/.agents/skills/personal-design-review
+npm uninstall -g mermaid-md-viewer        # light install
+rm ~/.local/bin/mermaid-md-viewer         # install from source
 ```
 
 ## Development
 
 ```bash
 pnpm install
+pnpm dev         # Vite dev server; open files with the Open file button
 pnpm test:unit   # vitest
 pnpm test:e2e    # playwright
 ```
+
+### Releasing the light package
+
+```bash
+scripts/pack-light.sh 1.0.1        # builds and writes release/mermaid-md-viewer-1.0.1.tgz
+gh release create v1.0.1 release/mermaid-md-viewer-1.0.1.tgz --title v1.0.1
+```
+
+Then update the version in the install command above.
 
 ## License
 

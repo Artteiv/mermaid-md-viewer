@@ -5,7 +5,7 @@ description: Use when the user wants to view or review a local Markdown file con
 
 # Mermaid Markdown Link
 
-Give the user a working local viewer for a Markdown file with Mermaid blocks, so they never have to run a command themselves. The viewer is the global command `mermaid-md-viewer` (source: https://github.com/Artteiv/mermaid-md-viewer, file `bin/mermaid-md-viewer.js`; installed by that repository's `install.sh`). It is read-only: it renders every ` ```mermaid ` block in the file and never edits it.
+Give the user a working local viewer for a Markdown file with Mermaid blocks, so they never have to run a command themselves. The viewer is the global command `mermaid-md-viewer` (source: https://github.com/Artteiv/mermaid-md-viewer, file `bin/mermaid-md-viewer.js`; installed as its README describes). It is read-only: it renders every ` ```mermaid ` block in the file and never edits it.
 
 ## Select the file
 
@@ -16,12 +16,12 @@ Give the user a working local viewer for a Markdown file with Mermaid blocks, so
 
 ## Start or reuse the viewer
 
-1. Check `mermaid-md-viewer` is on `PATH`. If it is not, tell the user to install it with the repository's `install.sh`; do not install it unasked.
+1. Check `mermaid-md-viewer` is on `PATH`. If it is not, point the user to the install steps in that repository's README; do not install it unasked.
 2. Run `mermaid-md-viewer /absolute/path/to/file.md --no-open` (or `mermaid-md-viewer --no-open` for no file). Run one command per file, in the background. If no server is listening it starts one and keeps it running; if one is already listening it only registers the file and exits. Do not kill a server you did not start.
 3. Take the URL the command prints. The default port is 5180 but may differ if occupied; never guess it. File URLs look like `http://mermaid.localhost:<port>/edit?file=<encoded absolute path>`.
 4. Confirm the server responds before sharing: `curl -s http://127.0.0.1:<port>/__markdown-file`.
 
-If a sandbox rejects writing the viewer's `node_modules/.vite-temp` cache with `EPERM`, retry the same launch with filesystem access to the viewer installation. Do not change the viewer's source. If the command is missing, fails, or exits before the URL responds, report the concrete error instead of a guessed URL.
+Do not change the viewer's source. If the command is missing, fails, or exits before the URL responds, report the concrete error instead of a guessed URL.
 
 ## Open and deliver
 

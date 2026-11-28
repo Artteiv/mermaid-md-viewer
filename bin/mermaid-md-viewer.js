@@ -1,21 +1,58 @@
 #!/usr/bin/env node
 // Global command: `mermaid-md-viewer [path/to/file.md] [--port 5180] [--no-open]`.
-// Starts the viewer's dev server from wherever the command is typed and opens
-// the file in a browser tab. The tab's URL carries the file's path, so one
-// server shows a different file per tab; running the command again while a
-// viewer is up just opens another tab on it.
+// Serves the prebuilt viewer (docs/, made by `pnpm build`) with Node's own http
+// module, so running it needs no dependencies. The tab's URL carries the file's
+// path, so one server shows a different file per tab; running the command again
+// while a viewer is up just opens another tab on it.
+// `mermaid-md-viewer install-skills` links the agent skills in skills/.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_PORT = 5180;
-const USAGE = `Usage: mermaid-md-viewer [path/to/file.md] [--port ${DEFAULT_PORT}] [--no-open]`;
+const USAGE = `Usage: mermaid-md-viewer [path/to/file.md] [--port ${DEFAULT_PORT}] [--no-open]
+       mermaid-md-viewer install-skills`;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const APP_DIR = path.join(ROOT, 'docs');
 
 const fail = (message) => {
   console.error(`${message}\n${USAGE}`);
   process.exit(1);
+};
+
+/**
+ * Links each folder in skills/ into the agent skill folders. A folder that
+ * already exists and is not a link is the user's own copy, so it is left alone.
+ */
+const installSkills = () => {
+  const home = os.homedir();
+  // Claude Code reads ~/.claude/skills; Codex and other agents read ~/.agents/skills.
+  const targets = process.env.SKILL_DIRS?.split(' ').filter(Boolean) ?? [
+    path.join(home, '.claude/skills'),
+    path.join(home, '.agents/skills')
+  ];
+  const skillsDir = path.join(ROOT, 'skills');
+  for (const dir of targets) {
+    console.log(`==> Linking skills into ${dir}`);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of fs.readdirSync(skillsDir)) {
+      const target = path.join(dir, name);
+      const existing = fs.lstatSync(target, { throwIfNoEntry: false });
+      if (existing && !existing.isSymbolicLink()) {
+        console.log(`   skipped ${name}: ${target} already exists and is not a link`);
+        continue;
+      }
+      if (existing) {
+        fs.unlinkSync(target);
+      }
+      fs.symlinkSync(path.join(skillsDir, name), target, 'dir');
+      console.log(`   linked ${name}`);
+    }
+  }
 };
 
 const parseArgs = (argv) => {
@@ -38,57 +75,128 @@ const parseArgs = (argv) => {
   return args;
 };
 
+if (process.argv[2] === 'install-skills') {
+  installSkills();
+  process.exit(0);
+}
+
 const args = parseArgs(process.argv.slice(2));
 if (!Number.isInteger(args.port) || args.port <= 0) {
   fail('Invalid --port value');
 }
-// Resolve against where the user typed the command, before changing directory.
+// Resolve against where the user typed the command.
 const file = args.file ? path.resolve(process.cwd(), args.file) : undefined;
 if (file && (!fs.existsSync(file) || !fs.statSync(file).isFile())) {
   fail(`Markdown file not found: ${file}`);
+}
+if (!fs.existsSync(path.join(APP_DIR, 'edit.html'))) {
+  fail(`The viewer is not built: run \`pnpm build\` in ${ROOT}`);
 }
 
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown', '.mdx']);
 const ENDPOINT = '/__markdown-file';
 // Lets a second run of the command recognise a viewer that is already listening.
 const SERVER_HEADER = 'X-Mermaid-Md-Viewer';
+const CONTENT_TYPES = {
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.xml': 'application/xml'
+};
 
 /**
  * Serves markdown files from disk to the page: `?path=<absolute path>` for the
  * file a tab asks for, or the file named on the command line without it.
  */
-const markdownFilePlugin = {
-  configureServer(server) {
-    server.middlewares.use(ENDPOINT, (request, response) => {
-      response.setHeader(SERVER_HEADER, '1');
-      response.setHeader('Cache-Control', 'no-store');
-      const send = (status, message) => {
-        response.statusCode = status;
-        response.end(message);
-      };
-      const requested = new URL(request.url ?? '', 'http://localhost').searchParams.get('path');
-      const target = requested ?? file;
-      if (!target) {
-        return send(204);
-      }
-      // The page can name any path, so only ever hand out markdown.
-      if (
-        !path.isAbsolute(target) ||
-        !MARKDOWN_EXTENSIONS.has(path.extname(target).toLowerCase())
-      ) {
-        return send(400, 'Only absolute paths to .md, .markdown or .mdx files can be opened');
-      }
-      fs.readFile(target, 'utf8', (error, text) => {
-        if (error) {
-          return send(error.code === 'ENOENT' ? 404 : 500, error.message);
-        }
-        response.setHeader('Content-Type', 'application/json');
-        response.end(JSON.stringify({ name: path.basename(target), path: target, text }));
-      });
-    });
-  },
-  name: 'markdown-file'
+const serveMarkdown = (url, response) => {
+  response.setHeader('Cache-Control', 'no-store');
+  const send = (status, message) => {
+    response.statusCode = status;
+    response.end(message);
+  };
+  const target = url.searchParams.get('path') ?? file;
+  if (!target) {
+    return send(204);
+  }
+  // The page can name any path, so only ever hand out markdown.
+  if (!path.isAbsolute(target) || !MARKDOWN_EXTENSIONS.has(path.extname(target).toLowerCase())) {
+    return send(400, 'Only absolute paths to .md, .markdown or .mdx files can be opened');
+  }
+  fs.readFile(target, 'utf8', (error, text) => {
+    if (error) {
+      return send(error.code === 'ENOENT' ? 404 : 500, error.message);
+    }
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify({ name: path.basename(target), path: target, text }));
+  });
 };
+
+const isFile = (candidate) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile();
+
+/** Maps a URL path to a file of the static build, the way adapter-static lays it out. */
+const resolveAsset = (pathname) => {
+  const resolved = path.join(APP_DIR, path.normalize(pathname));
+  if (resolved === APP_DIR || resolved === APP_DIR + path.sep) {
+    return path.join(APP_DIR, 'index.html');
+  }
+  // `path.join` resolves `..`, so this keeps requests inside the build folder.
+  if (!resolved.startsWith(APP_DIR + path.sep)) {
+    return undefined;
+  }
+  return [resolved, `${resolved}.html`, path.join(resolved, 'index.html')].find(isFile);
+};
+
+const serveAsset = (url, response) => {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    response.statusCode = 400;
+    return response.end();
+  }
+  let asset = resolveAsset(pathname);
+  if (!asset) {
+    // SvelteKit's fallback page boots the app, which shows its own error page.
+    response.statusCode = 404;
+    asset = path.join(APP_DIR, '404.html');
+  }
+  response.setHeader(
+    'Cache-Control',
+    pathname.startsWith('/_app/immutable/') ? 'public, max-age=31536000, immutable' : 'no-cache'
+  );
+  response.setHeader(
+    'Content-Type',
+    CONTENT_TYPES[path.extname(asset).toLowerCase()] ?? 'application/octet-stream'
+  );
+  fs.createReadStream(asset)
+    .on('error', (error) => {
+      console.error(`Could not read ${asset}: ${error.message}`);
+      response.destroy(error);
+    })
+    .pipe(response);
+};
+
+const server = http.createServer((request, response) => {
+  response.setHeader(SERVER_HEADER, '1');
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  if (url.pathname === ENDPOINT) {
+    return serveMarkdown(url, response);
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.statusCode = 405;
+    return response.end();
+  }
+  serveAsset(url, response);
+});
 
 const pageUrl = (port) => {
   const url = new URL(`http://mermaid.localhost:${port}/edit`);
@@ -121,39 +229,32 @@ const isViewerRunning = async (port) => {
   }
 };
 
-if (await isViewerRunning(args.port)) {
-  const url = pageUrl(args.port);
-  console.log(`Viewer already running on port ${args.port}.\n  ➜  ${url}`);
+const announce = (port, prefix = '') => {
+  const url = pageUrl(port);
+  console.log(`${prefix}  ➜  ${url}`);
   if (args.open) {
     openInBrowser(url);
   }
+};
+
+if (await isViewerRunning(args.port)) {
+  announce(args.port, `Viewer already running on port ${args.port}.\n`);
   process.exit(0);
 }
 
-// The project's vite config and its plugins use paths relative to the project root.
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-process.chdir(root);
-
-const { build, createServer } = await import('vite');
-
-// The app ships /embed.js, which is a build product (see vite.embed.config.js).
-if (!fs.existsSync(path.join(root, 'static/embed.js'))) {
-  await build({ configFile: path.join(root, 'vite.embed.config.js'), logLevel: 'warn' });
-}
-
-const server = await createServer({
-  configFile: path.join(root, 'vite.config.js'),
-  plugins: [markdownFilePlugin],
-  root,
-  // Only this machine needs to reach it; the project default listens on the network.
+// Like Vite did, move to the next port when something else holds the requested one.
+const MAX_PORT_TRIES = 10;
+const listen = (port, triesLeft) => {
+  server.once('error', (error) => {
+    if (error.code === 'EADDRINUSE' && triesLeft > 0) {
+      console.warn(`Port ${port} is in use, trying ${port + 1}`);
+      return listen(port + 1, triesLeft - 1);
+    }
+    console.error(`Could not start the viewer: ${error.message}`);
+    process.exit(1);
+  });
   // The IPv4 loopback address rather than 'localhost': Node may resolve that name to
   // IPv6 only, while browsers send `*.localhost` names to 127.0.0.1.
-  server: { host: '127.0.0.1', port: args.port }
-});
-await server.listen();
-// Vite moves to the next free port when the requested one is taken by something else.
-const url = pageUrl(server.config.server.port);
-console.log(`  ➜  ${url}`);
-if (args.open) {
-  openInBrowser(url);
-}
+  server.listen(port, '127.0.0.1', () => announce(port));
+};
+listen(args.port, MAX_PORT_TRIES);

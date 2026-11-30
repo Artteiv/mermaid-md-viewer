@@ -10,6 +10,7 @@ export const TID = {
   contextMenuResetView: 'context-menu-reset-view',
   copyMarkdown: 'copy-markdown',
   diagramContextMenuTrigger: 'diagram-context-menu-trigger',
+  diagramDirection: 'diagram-direction',
   downloadPNG: 'download-PNG',
   downloadSVG: 'download-SVG',
   embedEditLink: 'embed-edit-link',

@@ -45,7 +45,7 @@ mermaid-md-viewer docs/design.md --no-open --port 5180
 mermaid-md-viewer check docs/*.md       # parse every diagram; exits 1 and names the broken ones
 ```
 
-Pick a diagram in the left tree to render it; diagrams nest by the `S1`, `S1.2` ids at the start of their headings. Below the tree, **Step** shows the data of the step you click in the diagram (numbers with data are highlighted), **Document** shows the whole file with a button for each diagram, and **Code** shows the Mermaid source and any syntax error. Copy the diagram as an image or download PNG/SVG from the toolbar above it. After editing the file, press **Reload**.
+Pick a diagram in the left tree to render it; diagrams nest by the `S1`, `S1.2` ids at the start of their headings. Below the tree, **Step** shows the data of the step you click in the diagram (numbers with data are highlighted), **Document** shows the whole file with a button for each diagram, and **Code** shows the Mermaid source and any syntax error. Copy the diagram as an image or download PNG/SVG from the toolbar above it. The **LR | TD** toggle there turns a flowchart, state, class or ER diagram sideways or top-down by changing its direction line in the markdown file itself; it saves files opened by `mermaid-md-viewer` or with **Open file** in Chrome, and refuses if the file changed on disk since it was read. After editing the file, press **Reload**.
 
 Step data is a block right under the diagram, keyed by diagram id and step number:
 

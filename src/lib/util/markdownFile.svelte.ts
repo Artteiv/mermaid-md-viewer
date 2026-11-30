@@ -1,3 +1,4 @@
+import { setBlockDirection, type Direction } from './diagramDirection';
 import { extractMermaidBlocks, type MermaidBlock } from './markdownBlocks';
 import {
   buildApiStepIndex,
@@ -10,9 +11,15 @@ import {
 import { updateCode } from './state.svelte';
 
 // Minimal typings for the File System Access API (Chromium only). A handle
-// lets "Reload" read the file again after it was edited outside the browser.
+// lets "Reload" read the file again after it was edited outside the browser,
+// and lets the direction toggle write it back.
 interface FileHandle {
+  createWritable?: () => Promise<{
+    close: () => Promise<void>;
+    write: (data: string) => Promise<void>;
+  }>;
   getFile: () => Promise<File>;
+  requestPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
 }
 type OpenFilePicker = (options: {
   types: { accept: Record<string, string[]>; description: string }[];
@@ -156,6 +163,58 @@ export const loadServedMarkdownFile = (): Promise<boolean> => {
 };
 
 export const loadMarkdownFile = (file: File): Promise<void> => load(file, undefined, false);
+
+/**
+ * Writes `markdown` over the open file, which the page last read as `base`.
+ * Returns false when the file cannot be written (dropped in or picked without
+ * a handle). Throws when the file changed on disk since it was read.
+ */
+const save = async (base: string, markdown: string): Promise<boolean> => {
+  if (source && 'servedPath' in source) {
+    const response = await fetch(
+      `${SERVED_FILE_URL}?path=${encodeURIComponent(source.servedPath)}`,
+      {
+        body: JSON.stringify({ base, text: markdown }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PUT'
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`Could not save the file: ${await response.text()}`);
+    }
+    return true;
+  }
+  const handle = source?.handle;
+  if (!handle?.createWritable) {
+    return false;
+  }
+  if ((await handle.requestPermission?.({ mode: 'readwrite' })) === 'denied') {
+    throw new Error('Permission to save the file was denied.');
+  }
+  if ((await (await handle.getFile()).text()) !== base) {
+    throw new Error('The file changed on disk. Reload it, then try again.');
+  }
+  const writable = await handle.createWritable();
+  await writable.write(markdown);
+  await writable.close();
+  return true;
+};
+
+/**
+ * Turns the selected diagram to `direction` in the markdown file itself and
+ * saves it. Returns whether the file was saved; when it cannot be, the change
+ * is kept in the viewer only.
+ */
+export const setSelectedDirection = async (direction: Direction): Promise<boolean> => {
+  const block = blocks[selectedIndex];
+  if (!block || !name) {
+    return false;
+  }
+  const markdown = setBlockDirection(text, block, direction);
+  const saved = await save(text, markdown);
+  show(name, markdown, true);
+  return saved;
+};
 
 /**
  * Opens the browser's file picker where it can hand back a re-readable handle.

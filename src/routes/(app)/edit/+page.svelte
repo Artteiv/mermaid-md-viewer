@@ -1,5 +1,6 @@
 <script lang="ts">
   import DiagramContextMenu from '#lib/components/DiagramContextMenu.svelte';
+  import DirectionToolbar from '#lib/components/DirectionToolbar.svelte';
   import ExportToolbar from '#lib/components/ExportToolbar.svelte';
   import MarkdownFilePanel from '#lib/components/MarkdownFilePanel.svelte';
   import PanZoomToolbar from '#lib/components/PanZoomToolbar.svelte';
@@ -174,6 +175,7 @@
           </DiagramContextMenu>
           <div class="absolute top-0 right-0 flex gap-2">
             {#if markdownFile.selectedBlock}
+              <DirectionToolbar />
               <ExportToolbar />
             {/if}
             <PanZoomToolbar {panZoomState} />

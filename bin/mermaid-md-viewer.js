@@ -159,8 +159,75 @@ const serveMarkdown = (url, response) => {
     if (error) {
       return send(error.code === 'ENOENT' ? 404 : 500, error.message);
     }
+    servedPaths.add(target);
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ name: path.basename(target), path: target, text }));
+  });
+};
+
+// Only files a page has opened through this server can be written back.
+const servedPaths = new Set();
+const MAX_SAVE_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Writes a markdown file the page edited, e.g. a diagram turned from LR to TD.
+ * Body: `{ base, text }`, where `base` is the text the page last read; a file
+ * changed on disk since then is refused, so edits made elsewhere are never lost.
+ */
+const saveMarkdown = (request, url, response) => {
+  response.setHeader('Cache-Control', 'no-store');
+  const send = (status, message) => {
+    response.statusCode = status;
+    response.end(message);
+  };
+  // A JSON body makes a cross-site request need a CORS preflight, which this
+  // server never grants, so only the viewer's own page can save.
+  if (!request.headers['content-type']?.startsWith('application/json')) {
+    return send(415, 'Send the file as JSON');
+  }
+  const target = url.searchParams.get('path');
+  if (!target || !servedPaths.has(target)) {
+    return send(403, 'Only a file this viewer has opened can be saved');
+  }
+  const chunks = [];
+  let size = 0;
+  request.on('data', (chunk) => {
+    size += chunk.length;
+    if (size > MAX_SAVE_BYTES) {
+      send(413, 'File too large');
+      request.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  request.on('end', () => {
+    let body;
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      return send(400, 'Invalid JSON');
+    }
+    if (typeof body?.base !== 'string' || typeof body?.text !== 'string') {
+      return send(400, 'Expected { base, text }');
+    }
+    fs.readFile(target, 'utf8', (readError, current) => {
+      if (readError) {
+        console.error(`Could not read ${target} before saving: ${readError.message}`);
+        return send(500, readError.message);
+      }
+      if (current !== body.base) {
+        console.warn(`Not saved, ${target} changed on disk since the page read it`);
+        return send(409, 'The file changed on disk. Reload it, then try again.');
+      }
+      fs.writeFile(target, body.text, 'utf8', (writeError) => {
+        if (writeError) {
+          console.error(`Could not save ${target}: ${writeError.message}`);
+          return send(500, writeError.message);
+        }
+        console.log(`Saved ${target} (${Buffer.byteLength(body.text)} bytes)`);
+        send(204);
+      });
+    });
   });
 };
 
@@ -230,12 +297,15 @@ const server = http.createServer((request, response) => {
     return response.end('Forbidden host');
   }
   const url = new URL(request.url ?? '/', 'http://localhost');
-  if (url.pathname === ENDPOINT) {
-    return serveMarkdown(url, response);
+  if (url.pathname === ENDPOINT && request.method === 'PUT') {
+    return saveMarkdown(request, url, response);
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.statusCode = 405;
     return response.end();
+  }
+  if (url.pathname === ENDPOINT) {
+    return serveMarkdown(url, response);
   }
   serveAsset(url, response);
 });

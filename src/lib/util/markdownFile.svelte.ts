@@ -37,6 +37,10 @@ let tree = $state.raw<TreeNode[]>([]);
 let selectedStepKey = $state<string>();
 export type PanelTab = 'code' | 'doc' | 'step';
 let panelTab = $state<PanelTab>('step');
+// The heading the document tab scrolls to. Only a double click in the tree
+// moves it, so picking a diagram does not lose the reader's place in the text.
+// A new object each time, so focusing the same heading again scrolls again.
+let docFocus = $state<{ heading: string }>();
 // `servedPath` is a file read from disk by the `mermaid-md-viewer` server.
 let source: { file: File; handle?: FileHandle } | { servedPath: string } | undefined;
 
@@ -46,6 +50,9 @@ export const markdownFile = {
   },
   get blocks(): MermaidBlock[] {
     return blocks;
+  },
+  get docFocus(): { heading: string } | undefined {
+    return docFocus;
   },
   get name(): string | undefined {
     return name;
@@ -92,6 +99,16 @@ export const selectBlock = (index: number, preserveStepKey?: string): void => {
   updateCode(blocks[index]?.code ?? '', { resetPanZoom: true, updateDiagram: true });
 };
 
+/** Shows a diagram and scrolls the document tab to its heading. */
+export const focusBlockInDocument = (index: number): void => {
+  selectBlock(index);
+  const heading = blocks[index]?.heading;
+  if (heading) {
+    docFocus = { heading };
+  }
+  panelTab = 'doc';
+};
+
 const show = (fileName: string, markdown: string, keepSelection: boolean) => {
   const previousBlock = keepSelection ? blocks[selectedIndex] : undefined;
   const previousIndex = selectedIndex;
@@ -103,6 +120,9 @@ const show = (fileName: string, markdown: string, keepSelection: boolean) => {
   steps = extractStepDetails(markdown);
   apiStepIndex = buildApiStepIndex(steps);
   tree = buildBlockTree(blocks);
+  if (!keepSelection) {
+    docFocus = undefined;
+  }
 
   const nextIndex = keepSelection
     ? resolveReloadedBlockIndex(previousBlock, previousIndex, blocks)

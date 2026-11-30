@@ -29,9 +29,10 @@
     }
   };
 
-  // Scroll to the heading of the diagram on screen.
+  // Scroll to the heading last focused from the tree (double click), never to
+  // whichever diagram is merely selected, so the reader keeps their place.
   $effect(() => {
-    const heading = markdownFile.selectedBlock?.heading;
+    const heading = markdownFile.docFocus?.heading;
     void html;
     if (!root || !heading) {
       return;

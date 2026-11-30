@@ -1,6 +1,10 @@
 <script lang="ts">
   import { TID } from '#lib/constants.js';
-  import { markdownFile, selectBlock } from '#lib/util/markdownFile.svelte.js';
+  import {
+    focusBlockInDocument,
+    markdownFile,
+    selectBlock
+  } from '#lib/util/markdownFile.svelte.js';
   import type { TreeNode } from '#lib/util/reviewDoc.js';
   import { SvelteSet } from 'svelte/reactivity';
   import ChevronIcon from '~icons/material-symbols/chevron-right-rounded';
@@ -43,7 +47,9 @@
           class="flex min-w-0 flex-1 items-baseline justify-between gap-3 py-2 text-left"
           aria-current={isSelected}
           data-testid={TID.markdownBlockItem}
-          onclick={() => selectBlock(node.index)}>
+          title="Click to show the diagram, double-click to also find it in the document"
+          onclick={() => selectBlock(node.index)}
+          ondblclick={() => focusBlockInDocument(node.index)}>
           <span class="truncate">
             {node.index + 1}. {block.heading ?? block.code.split('\n', 1)[0]}
           </span>

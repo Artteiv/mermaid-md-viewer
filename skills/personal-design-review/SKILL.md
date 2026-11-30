@@ -92,7 +92,7 @@ Self-checks before keeping a diagram:
   - **Phase outcome:** a `Note over` all participants at the end, saying what is now true and, for intermediate phases, what is not true yet (e.g. "Requests created, on-chain allowance has not changed yet").
   - **Local obligation:** a note on one participant for work no arrow shows (persist an idempotency key, validate locally, wait). Use `Note left of` / `Note right of` so it does not sit across the lifeline.
   - Two lines at most per note; never restate what an arrow already says. Mark phases with notes, not `rect`, which is reserved for new/changed marking.
-- **Step data:** request inputs, response shape, limits and error codes belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages). Keep each block light and scannable for the viewer's narrow Step pane, using `####` sections in this order (omit any that do not apply):
+- **Step data:** request inputs, response shape, limits and error codes belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages). Keep each block light and scannable for the viewer's narrow Step pane, using `####` sections in the order Params, Body, Response, Errors, Notes (omit any that do not apply):
 
   ````text
   <details id="S2-5"><summary>S2 › 5 — GET /v1/admin/questions/:id/usage</summary>
@@ -122,8 +122,8 @@ Self-checks before keeping a diagram:
   </details>
   ````
 
-  - **Params / Body:** one field per bullet (`- \`field\` (\`type\`) — short description`), never a comma-separated sentence. For diffs, group or tag new/changed fields and keep untouched ones brief.
-  - **Response:** show a concrete JSON example with real field names from code (marked illustrative) so the shape is visible at a glance; do not describe nested fields in prose or by internal class/query names.
+  - **Params** (path and query only): one field per bullet (`- \`field\` (\`type\`) — short description`), never a comma-separated sentence. For diffs, group or tag new/changed fields and keep untouched ones brief.
+  - **Body** and **Response:** only a concrete ```json example with real field names and realistic values from code (marked illustrative, e.g. `#### Body (minh họa)`), so the shape is visible at a glance. No field list or per-field explanation under it; anything a reader must know that the example cannot show goes to **Notes**.
   - **Errors:** one bullet per error (`- \`status code\` — condition`), separate from `Params`.
   - **Notes** _(optional)_: 1–2 short bullets only for non-obvious behavior (sort order, computed field).
   - **One data block per API:** declare each endpoint's full payload once, at its primary step. Elsewhere write the exact `METHOD /full/path` (or `METHOD /base + /suffix`) so the viewer links to it automatically — never duplicate or write stub `<details>` blocks.

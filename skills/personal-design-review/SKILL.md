@@ -92,7 +92,7 @@ Self-checks before keeping a diagram:
   - **Phase outcome:** a `Note over` all participants at the end, saying what is now true and, for intermediate phases, what is not true yet (e.g. "Requests created, on-chain allowance has not changed yet").
   - **Local obligation:** a note on one participant for work no arrow shows (persist an idempotency key, validate locally, wait). Use `Note left of` / `Note right of` so it does not sit across the lifeline.
   - Two lines at most per note; never restate what an arrow already says. Mark phases with notes, not `rect`, which is reserved for new/changed marking.
-- **Step data:** request inputs, response shape, limits and error codes belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages). Keep each block light and scannable for the viewer's narrow Step pane, using `####` sections in the order Body, Response, Errors, Notes (omit any that do not apply):
+- **Step data:** request inputs, response shape, limits and error codes belong to a step, not to the diagram's labels. Put them right under the diagram, one block per step the reviewer must check (API calls, writes, queue messages). Keep each block light and scannable for the viewer's narrow Step pane, using `####` sections in the order Query, Body, Response, Errors, Notes (omit any that do not apply):
 
   ````text
   <details id="S2-5"><summary>S2 › 5 — GET /v1/admin/questions/:id/usage</summary>
@@ -122,7 +122,8 @@ Self-checks before keeping a diagram:
   </details>
   ````
 
-  - **No Params section:** path params are already in the URL of the summary. When query params matter, write them as an example query string in the summary (`GET /v1/admin/questions?skill=reading&page=1`).
+  - **Path params** are not listed: they are already in the URL of the summary.
+  - **Query:** one field per bullet (`- \`field\` (\`type\`) — short description`), never a comma-separated sentence.
   - **Body** and **Response:** only a concrete ```json example with real field names and realistic values from code (marked illustrative, e.g. `#### Body (minh họa)`), so the shape is visible at a glance. Never list or explain fields under the example.
   - **Errors:** one bullet per error (`- \`status code\` — condition`).
   - **Notes** _(optional)_: short bullets for what the example cannot show: a field whose name or value is not self-explanatory (`- \`field\`: meaning`), and non-obvious behavior (sort order, computed field, side effects).
